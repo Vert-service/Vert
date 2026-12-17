@@ -26,6 +26,13 @@ class CommunityRepository {
   Future<List<Json>> overconfidence(int leagueId) => _list('/leagues/$leagueId/overconfidence/');
   Future<List<Json>> leaderboard() => _list('/leaderboard/');
 
+  Future<List<Json>> rules() => _list('/alerts/rules/');
+  Future<void> addRule(int leagueId, String kind, double threshold, {int? team}) =>
+      _dio.post('/alerts/rules/', data: {'league': leagueId, 'kind': kind, 'threshold': threshold, 'team': team});
+  Future<void> deleteRule(int id) => _dio.delete('/alerts/rules/', queryParameters: {'id': id});
+  Future<List<Json>> notifications() => _list('/notifications/');
+  Future<void> markRead() => _dio.post('/notifications/');
+  Future<int> checkAlerts() async => (await _dio.post('/alerts/check/')).data['created'] as int;
 }
 
 final communityRepositoryProvider = Provider((ref) => CommunityRepository(ref.watch(dioProvider)));
@@ -42,3 +49,6 @@ final overconfidenceProvider = FutureProvider.autoDispose<List<Json>>(
     (ref) async => ref.watch(communityRepositoryProvider).overconfidence(await _leagueId(ref)));
 final leaderboardProvider =
     FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).leaderboard());
+final rulesProvider = FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).rules());
+final notificationsProvider =
+    FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).notifications());
