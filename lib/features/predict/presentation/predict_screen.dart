@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../constants/color.dart';
+import '../../../constants/text_style.dart';
+import '../../../core/components/league_picker.dart';
+import '../../dashboard/data/league_models.dart';
+import '../../dashboard/data/league_repository.dart';
+import '../data/community_repository.dart';
+
+class PredictScreen extends StatelessWidget {
+  const PredictScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('예측'),
+          actions: const [LeaguePicker()],
+          bottom: const TabBar(tabs: [Tab(text: 'AI vs 인간'), Tab(text: '랭킹'), Tab(text: '김칫국 지수')]),
+        ),
+        body: const TabBarView(children: [_CrowdTab(), _RankingTab(), _OverconfidenceTab()]),
+      ),
+    );
+  }
+}
+
+class _CrowdTab extends ConsumerWidget {
+  const _CrowdTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(meProvider).value;
+    final crowd = ref.watch(crowdProvider);
+    final mine = ref.watch(myPredictionsProvider).value ?? const [];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      if (me != null)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${me['nickname']} · ${me['tier']}', style: AppTextStyle.title),
+                Text('${me['points']}P  ·  적중률 ${me['hit_rate'] == null ? '-' : '${me['hit_rate']}%'}', style: AppTextStyle.caption),
+              ]),
+            ),
+            TextButton(onPressed: () => _pickFavorite(context, ref), child: const Text('응원팀')),
+          ]),
+        ),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: () => _predictDialog(context, ref),
+        icon: const Icon(Icons.emoji_events),
+        label: const Text('우승팀 예측하기 (가상 포인트)'),
+      ),
+      const SizedBox(height: 16),
+      crowd.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => const Text('불러오지 못했습니다', style: AppTextStyle.body),
+        data: (c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if ((c['headline'] as String).isNotEmpty) Text(c['headline'], style: AppTextStyle.title),
+          Text('참여 ${c['participants']}명', style: AppTextStyle.caption),
+          const SizedBox(height: 8),
+          for (final t in (c['teams'] as List).cast<Json>())
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t['name'], style: AppTextStyle.body),
+                _Bar(label: 'AI', value: (t['ai'] as num).toDouble(), color: AppColor.primary),
+                _Bar(label: '유저', value: (t['crowd'] as num).toDouble(), color: AppColor.warning),
+              ]),
+            ),
+        ]),
+      ),
+      if (mine.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        const Text('내 예측', style: AppTextStyle.title),
+        for (final p in mine)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text('${p['team']} (${p['kind'] == 'champion' ? '우승' : '4강'}) · ${p['confidence']}%', style: AppTextStyle.body),
+            subtitle: Text('베팅 ${p['stake']}P · 예측 시점 AI ${p['ai_prob']}%', style: AppTextStyle.caption),
+            trailing: Text(p['settled'] ? '${p['payout']}P' : '진행 중', style: AppTextStyle.number),
+          ),
+      ],
+    ]);
+  }
+
+  Future<void> _pickFavorite(BuildContext context, WidgetRef ref) async {
+    final teams = await ref.read(probabilitiesProvider.future);
+    if (!context.mounted) return;
+    final picked = await showDialog<TeamProb>(
+      context: context,
+      builder: (_) => SimpleDialog(
+        title: const Text('응원팀 선택'),
+        children: [for (final t in teams) SimpleDialogOption(onPressed: () => Navigator.pop(context, t), child: Text(t.name))],
+      ),
+    );
+    if (picked != null) {
+      await ref.read(communityRepositoryProvider).updateMe(favoriteTeamId: picked.id);
+      ref.invalidate(meProvider);
+    }
+  }
+
+  Future<void> _predictDialog(BuildContext context, WidgetRef ref) async {
+    final teams = await ref.read(probabilitiesProvider.future);
+    if (!context.mounted) return;
+    TeamProb team = teams.first;
+    double conf = 30, stake = 100;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('우승팀 예측'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButton<TeamProb>(
+              value: team,
+              isExpanded: true,
+              items: [for (final t in teams) DropdownMenuItem(value: t, child: Text('${t.name} (AI ${t.title}%)'))],
+              onChanged: (v) => setState(() => team = v!),
+            ),
+            Text('내가 믿는 우승 확률 ${conf.round()}%'),
+            Slider(value: conf, min: 1, max: 99, onChanged: (v) => setState(() => conf = v)),
+            Text('베팅 ${stake.round()}P (가상 포인트)'),
+            Slider(value: stake, min: 10, max: 500, divisions: 49, onChanged: (v) => setState(() => stake = v)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('예측 확정')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final league = await ref.read(currentLeagueProvider.future);
+    try {
+      await ref.read(communityRepositoryProvider).predict(league.id,
+          team: team.id, kind: 'champion', confidence: conf.round(), stake: stake.round());
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('예측에 실패했습니다 (포인트를 확인하세요)')));
+      return;
+    }
+    ref
+      ..invalidate(myPredictionsProvider)
+      ..invalidate(crowdProvider)
+      ..invalidate(meProvider);
+  }
+}
+
+class _Bar extends StatelessWidget {
+  final String label;
+  final double value;
+  final Color color;
+  const _Bar({required this.label, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        SizedBox(width: 36, child: Text(label, style: AppTextStyle.caption)),
+        Expanded(child: LinearProgressIndicator(value: (value / 100).clamp(0, 1), color: color, backgroundColor: AppColor.surface, minHeight: 6)),
+        SizedBox(width: 52, child: Text('${value.toStringAsFixed(1)}%', textAlign: TextAlign.right, style: AppTextStyle.caption)),
+      ]);
+}
+
+class _RankingTab extends ConsumerWidget {
+  const _RankingTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(leaderboardProvider);
+    return rows.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => const Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
+      data: (list) => list.isEmpty
+          ? const Center(child: Text('시즌 정산 후 랭킹이 표시됩니다', style: AppTextStyle.body))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: list.length,
+              itemBuilder: (_, i) => ListTile(
+                leading: Text('${i + 1}', style: AppTextStyle.title),
+                title: Text('${list[i]['nickname']} · ${list[i]['tier']}', style: AppTextStyle.body),
+                subtitle: Text('적중률 ${list[i]['hit_rate']}% (${list[i]['hits']}/${list[i]['settled']})', style: AppTextStyle.caption),
+                trailing: Text('${list[i]['points']}P', style: AppTextStyle.number),
+              ),
+            ),
+    );
+  }
+}
+
+class _OverconfidenceTab extends ConsumerWidget {
+  const _OverconfidenceTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(overconfidenceProvider);
+    return rows.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => const Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
+      data: (list) => list.isEmpty
+          ? const Center(child: Text('아직 응원팀을 설정한 팬 예측이 없습니다', style: AppTextStyle.body))
+          : ListView(padding: const EdgeInsets.all(16), children: [
+              const Text('팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
+              for (final r in list)
+                ListTile(
+                  title: Text(r['team'], style: AppTextStyle.body),
+                  subtitle: Text('팬 ${r['fans']}명', style: AppTextStyle.caption),
+                  trailing: Text('${(r['index'] as num) > 0 ? '+' : ''}${r['index']}%p', style: AppTextStyle.number),
+                ),
+            ]),
+    );
+  }
+}
