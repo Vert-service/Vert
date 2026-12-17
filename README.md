@@ -1,17 +1,35 @@
-# vert
+# ⚽ Vert — AI-Powered Soccer Match & Title Probability Platform
 
-A new Flutter project.
+> **Beyond raw numbers.** Real-time soccer probability tracking, contextual AI explanations, and interactive season simulations.
 
-## Getting Started
+**Vert** is an AI-powered platform for predicting the outcomes of soccer matches and championship races. Instead of dumping static percentages or raw statistics, it tracks how probabilities shift in real time and uses AI to explain *why* those shifts happen—turning complex predictive modeling into an intuitive, interactive experience for fans and analysts.
 
-This project is a starting point for a Flutter application.
+---
 
-A few resources to get you started if this is your first Flutter project:
+## ✨ Why Vert?
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Most prediction platforms stop at *"Team A has a 42% chance to win."* Vert focuses on **context, volatility, and interactivity**:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+* **Living Probabilities:** Watch win, top-4, and relegation odds move live as matches unfold.
+* **AI-Driven Context:** Understand the *cause* behind probability swings in plain language.
+* **Hands-On Simulation:** Flip match outcomes or toggle hypothetical scenarios to see the ripple effect instantly.
+* **Fan vs. Algorithm:** Pit AI forecasts against community predictions and track fan bias.
+
+---
+
+## 🚀 Key Features
+
+### 1. Core Engine: Living Probabilities & Context
+- **Matchday Live Tracker**
+- **AI Briefing ("Butterfly Effect" Analysis)**
+- **Path to Glory Roadmap**
+
+### 2. Killer Content: Interactive "What-If" Simulator
+- **Drag-and-Drop Season Simulator**
+- **Scenario Lab (Virtual Patch Mode)**
+- **Shareable Result Cards**
+
+### 3. Retention & Community: Play & Compete
+- **AI vs. Crowd Wisdom**
+- **Prediction Portfolio & Tier System**
+- **Overconfidence Index**
