@@ -13,6 +13,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         probabilitiesProvider.overrideWith((ref) async => teams),
+        leaguesProvider.overrideWith((ref) async => [League(id: 1, name: '프리미어리그', season: '2026/27')]),
         currentLeagueProvider.overrideWith((ref) async => League(id: 1, name: '프리미어리그', season: '2026/27')),
       ],
       child: const MaterialApp(home: DashboardScreen()),

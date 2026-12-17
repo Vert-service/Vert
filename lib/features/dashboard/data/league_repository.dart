@@ -46,10 +46,21 @@ class LeagueRepository {
 
 final leagueRepositoryProvider = Provider((ref) => LeagueRepository(ref.watch(dioProvider)));
 
-/// 첫 번째 리그를 현재 리그로 사용 (멀티 리그 확장 전 단계)
+final leaguesProvider = FutureProvider<List<League>>((ref) => ref.watch(leagueRepositoryProvider).leagues());
+
+class SelectedLeagueId extends Notifier<int?> {
+  @override
+  int? build() => null;
+  void select(int id) => state = id;
+}
+
+/// 유저가 고른 리그 id (null 이면 첫 번째 리그)
+final selectedLeagueIdProvider = NotifierProvider<SelectedLeagueId, int?>(SelectedLeagueId.new);
+
 final currentLeagueProvider = FutureProvider<League>((ref) async {
-  final leagues = await ref.watch(leagueRepositoryProvider).leagues();
-  return leagues.first;
+  final leagues = await ref.watch(leaguesProvider.future);
+  final id = ref.watch(selectedLeagueIdProvider);
+  return leagues.firstWhere((l) => l.id == id, orElse: () => leagues.first);
 });
 
 final probabilitiesProvider = FutureProvider<List<TeamProb>>((ref) async {

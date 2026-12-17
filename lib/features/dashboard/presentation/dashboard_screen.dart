@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
+import '../../../core/components/league_picker.dart';
 import '../../../constants/text_style.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
@@ -35,7 +36,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final probs = ref.watch(probabilitiesProvider);
     final league = ref.watch(currentLeagueProvider).value;
     return Scaffold(
-      appBar: AppBar(title: Text(league == null ? 'Vert' : '${league.name} ${league.season}')),
+      appBar: AppBar(
+        title: Text(league == null ? 'Vert' : '${league.name} ${league.season}'),
+        actions: const [LeaguePicker()],
+      ),
       body: probs.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(

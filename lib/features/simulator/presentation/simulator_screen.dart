@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
+import '../../../core/components/league_picker.dart';
 import '../../../constants/text_style.dart';
 import '../../dashboard/data/league_models.dart';
 import '../../dashboard/data/league_repository.dart';
@@ -14,7 +15,10 @@ class SimState {
 
 class SimNotifier extends Notifier<SimState> {
   @override
-  SimState build() => const SimState();
+  SimState build() {
+    ref.watch(selectedLeagueIdProvider); // 리그가 바뀌면 선택 초기화
+    return const SimState();
+  }
 
   /// 같은 결과를 다시 누르면 해제
   void setResult(int fixtureId, String result) {
@@ -70,6 +74,7 @@ class SimulatorScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('What-If 시뮬레이터'),
         actions: [
+          const LeaguePicker(),
           TextButton(onPressed: ref.read(simProvider.notifier).reset, child: const Text('초기화')),
         ],
       ),
