@@ -33,6 +33,7 @@ class CommunityRepository {
   Future<List<Json>> notifications() => _list('/notifications/');
   Future<void> markRead() => _dio.post('/notifications/');
   Future<int> checkAlerts() async => (await _dio.post('/alerts/check/')).data['created'] as int;
+  Future<Json> proStatus() async => Map<String, dynamic>.from((await _dio.get('/pro/status/')).data);
 }
 
 final communityRepositoryProvider = Provider((ref) => CommunityRepository(ref.watch(dioProvider)));
@@ -52,3 +53,4 @@ final leaderboardProvider =
 final rulesProvider = FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).rules());
 final notificationsProvider =
     FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).notifications());
+final proStatusProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).proStatus());
