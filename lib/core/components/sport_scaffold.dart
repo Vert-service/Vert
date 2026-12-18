@@ -16,11 +16,12 @@ class SportScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sports = ref.watch(sportsProvider);
     final sport = ref.watch(currentSportProvider);
-    if (!enabled || (sports.length < 2 && sport == 'football')) return child;
-    final ready = sport == 'football';
+    final picker = enabled && sports.length > 1;
+    final ready = !enabled || sport == 'football';
+    // 트리 모양을 바꾸지 않아야 child(탭 셸)의 상태가 남는다
     return Column(
       children: [
-        if (sports.length > 1)
+        if (picker)
           SafeArea(
             bottom: false,
             child: SingleChildScrollView(
@@ -44,8 +45,14 @@ class SportScaffold extends ConsumerWidget {
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: sports.length > 1,
-            child: ready ? child : _ComingSoon(name: sportNames[sport] ?? sport),
+            removeTop: picker,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Offstage(offstage: !ready, child: child),
+                if (!ready) _ComingSoon(name: sportNames[sport] ?? sport),
+              ],
+            ),
           ),
         ),
       ],

@@ -12,6 +12,9 @@ import '../../dashboard/data/league_models.dart';
 
 enum _Target { story, post, other }
 
+const _accent = Color(0xFF2EE6A6);
+const _muted = Color(0xFFAEB6C6);
+
 /// 시뮬레이션 결과를 이미지 카드로 만들어 공유
 void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams, List<TeamProb>? base, int picks,
     int scenarios) {
@@ -108,22 +111,22 @@ class _Card extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('VERT · $leagueName',
-            style: TextStyle(fontFamily: AppFont.title, fontSize: 18, color: AppColor.primary)),
+            style: TextStyle(fontFamily: AppFont.title, fontSize: 18, color: _accent)),
         const SizedBox(height: 4),
-        Text('경기 $picks개 · 시나리오 $scenarios개를 바꿨더니', style: AppTextStyle.caption),
+        Text('경기 $picks개 · 시나리오 $scenarios개를 바꿨더니', style: AppTextStyle.caption.copyWith(color: _muted)),
         const SizedBox(height: 20),
         for (final t in top) ...[
           Row(children: [
-            Expanded(child: Text(t.name, style: AppTextStyle.title)),
+            Expanded(child: Text(t.name, style: AppTextStyle.title.copyWith(color: Colors.white))),
             Text('${t.title.toStringAsFixed(1)}%',
-                style: TextStyle(fontFamily: AppFont.body, fontSize: 22, fontWeight: FontWeight.w700, color: AppColor.primary)),
+                style: TextStyle(fontFamily: AppFont.body, fontSize: 22, fontWeight: FontWeight.w700, color: _accent)),
           ]),
           if (baseMap[t.id] != null)
             Text('기존 ${baseMap[t.id]!.toStringAsFixed(1)}% → ${(t.title - baseMap[t.id]!) >= 0 ? '+' : ''}${(t.title - baseMap[t.id]!).toStringAsFixed(1)}%p',
-                style: AppTextStyle.caption),
+                style: AppTextStyle.caption.copyWith(color: _muted)),
           const SizedBox(height: 12),
         ],
-        Text('우승 확률 · 몬테카를로 10,000회', style: AppTextStyle.caption),
+        Text('우승 확률 · 몬테카를로 10,000회', style: AppTextStyle.caption.copyWith(color: _muted)),
       ]),
     );
   }

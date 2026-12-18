@@ -178,7 +178,7 @@ class _RankingTab extends ConsumerWidget {
     final rows = ref.watch(leaderboardProvider);
     return rows.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
+      error: (_, _) => RetryView(message: '불러오지 못했습니다', onRetry: () => ref.invalidate(leaderboardProvider)),
       data: (list) => RefreshList(onRefresh: () => ref.refresh(leaderboardProvider.future), children: [
         Text('매일 낮 12시에 새로 집계해요', style: AppTextStyle.caption),
         if (list.isEmpty) Text('아직 순위에 오른 사람이 없어요', style: AppTextStyle.body),
@@ -205,7 +205,7 @@ class _OverconfidenceTab extends ConsumerWidget {
     final rows = ref.watch(overconfidenceProvider);
     return rows.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
+      error: (_, _) => RetryView(message: '불러오지 못했습니다', onRetry: () => ref.invalidate(overconfidenceProvider)),
       data: (list) => RefreshList(onRefresh: () => ref.refresh(overconfidenceProvider.future), children: [
         Text('팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
         if (list.isEmpty) Text('아직 응원팀을 설정한 팬 예측이 없습니다', style: AppTextStyle.body),
@@ -240,7 +240,7 @@ class _MatchTab extends ConsumerWidget {
     return matches.when(
       skipLoadingOnRefresh: true,
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(apiError(e), style: AppTextStyle.body)),
+      error: (e, _) => RetryView(message: apiError(e), onRetry: () => ref.invalidate(matchPredictionsProvider)),
       data: (list) => RefreshList(onRefresh: () => ref.refresh(matchPredictionsProvider.future), children: [
         Text('모레 경기까지 예측할 수 있어요 · 결과는 알림으로 알려드려요', style: AppTextStyle.caption),
         const SizedBox(height: 12),

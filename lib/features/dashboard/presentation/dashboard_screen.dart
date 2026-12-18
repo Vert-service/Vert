@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
 import '../../../core/components/league_picker.dart';
+import '../../../core/components/refresh_list.dart';
 import '../../../constants/text_style.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
@@ -23,9 +24,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ref
       ..invalidate(leaguesProvider)
       ..invalidate(standingsProvider);
+    ref.invalidate(probabilitiesProvider);
     try {
-      ref.invalidate(probabilitiesProvider);
-      await ref.read(probabilitiesProvider.future);
+      await (_metric == ProbMetric.standings
+          ? ref.read(standingsProvider.future)
+          : ref.read(probabilitiesProvider.future));
     } catch (_) {
       // 오류는 화면이 보여 준다
     }
@@ -52,56 +55,59 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         title: Text(league == null ? 'Vert' : '${league.season} ${_metric == ProbMetric.standings ? '순위' : '확률'}'),
         actions: const [LeaguePicker()],
       ),
-      body: probs.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('서버에 연결할 수 없습니다', style: AppTextStyle.body),
-            TextButton(onPressed: () => ref.invalidate(probabilitiesProvider), child: const Text('다시 시도')),
-          ]),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: SegmentedButton<ProbMetric>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: ProbMetric.standings, label: Text('순위')),
+              ButtonSegment(value: ProbMetric.title, label: Text('우승')),
+              ButtonSegment(value: ProbMetric.top, label: Text('4강')),
+              ButtonSegment(value: ProbMetric.relegation, label: Text('강등')),
+            ],
+            selected: {_metric},
+            onSelectionChanged: (s) => setState(() => _metric = s.first),
+          ),
         ),
-        data: (teams) {
-          final sorted = [...teams]..sort((a, b) => _value(b).compareTo(_value(a)));
-          return Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: SegmentedButton<ProbMetric>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: ProbMetric.standings, label: Text('순위')),
-                  ButtonSegment(value: ProbMetric.title, label: Text('우승')),
-                  ButtonSegment(value: ProbMetric.top, label: Text('4강')),
-                  ButtonSegment(value: ProbMetric.relegation, label: Text('강등')),
-                ],
-                selected: {_metric},
-                onSelectionChanged: (s) => setState(() => _metric = s.first),
-              ),
-            ),
-            if (league != null && !league.live)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text('예시 데이터예요 · 실제 순위와 다를 수 있어요', style: AppTextStyle.caption),
-              ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                child: _metric == ProbMetric.standings ? const _Standings() : ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: sorted.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, i) => _TeamRow(
-                  team: sorted[i],
-                  value: _value(sorted[i]),
-                  color: _color,
-                  onTap: () => _showPath(context, sorted[i]),
+        if (league != null && !league.live)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('예시 데이터예요 · 실제 순위와 다를 수 있어요', style: AppTextStyle.caption),
+          ),
+        Expanded(
+          // 순위표는 확률 계산과 무관하게 보여 준다
+          child: _metric == ProbMetric.standings
+              ? RefreshIndicator(onRefresh: _refresh, child: const _Standings())
+              : probs.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => RetryView(
+                    message: '서버에 연결할 수 없습니다',
+                    onRetry: () => ref
+                      ..invalidate(leaguesProvider)
+                      ..invalidate(probabilitiesProvider),
+                  ),
+                  data: (teams) {
+                    final sorted = [...teams]..sort((a, b) => _value(b).compareTo(_value(a)));
+                    return RefreshIndicator(
+                      onRefresh: _refresh,
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        itemCount: sorted.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) => _TeamRow(
+                          team: sorted[i],
+                          value: _value(sorted[i]),
+                          color: _color,
+                          onTap: () => _showPath(context, sorted[i]),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              ),
-              ),
-            ),
-          ]);
-        },
-      ),
+        ),
+      ]),
     );
   }
 
@@ -138,7 +144,9 @@ class _Standings extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: rows.when(
         loading: () => const [Center(child: CircularProgressIndicator())],
-        error: (_, _) => [Text('순위를 불러오지 못했습니다', style: AppTextStyle.body)],
+        error: (_, _) => [
+          RetryView(message: '순위를 불러오지 못했습니다', onRetry: () => ref.invalidate(standingsProvider)),
+        ],
         data: (list) => [
           line('#', '팀', '경기', '득실', '승점', AppTextStyle.caption),
           for (final t in list)

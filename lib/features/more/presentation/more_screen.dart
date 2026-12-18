@@ -128,7 +128,7 @@ class _RulesScreen extends ConsumerWidget {
       body: prefs.when(
         skipLoadingOnRefresh: true,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(apiError(e), style: AppTextStyle.body)),
+        error: (e, _) => RetryView(message: apiError(e), onRetry: () => ref.invalidate(alertPreferencesProvider)),
         data: (p) => RefreshList(
           onRefresh: () {
             ref.invalidate(rulesProvider);

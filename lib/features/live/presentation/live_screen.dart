@@ -19,7 +19,7 @@ class LiveScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Matchday Live'), actions: const [LeaguePicker()]),
       body: live.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(child: Text('라이브 정보를 불러오지 못했습니다', style: AppTextStyle.body)),
+        error: (_, _) => RetryView(message: '라이브 정보를 불러오지 못했습니다', onRetry: () => ref.invalidate(liveProvider)),
         data: (d) {
           final matches = (d['matches'] as List).cast<Json>();
           final events = (d['events'] as List).cast<Json>();
