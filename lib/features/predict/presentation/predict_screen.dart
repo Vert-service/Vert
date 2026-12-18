@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
+import '../../../core/components/app_modal.dart';
 import '../../../core/components/league_picker.dart';
 import '../../dashboard/data/league_models.dart';
 import '../../dashboard/data/league_repository.dart';
@@ -93,13 +94,7 @@ class _CrowdTab extends ConsumerWidget {
   Future<void> _pickFavorite(BuildContext context, WidgetRef ref) async {
     final teams = await ref.read(probabilitiesProvider.future);
     if (!context.mounted) return;
-    final picked = await showDialog<TeamProb>(
-      context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text('응원팀 선택'),
-        children: [for (final t in teams) SimpleDialogOption(onPressed: () => Navigator.pop(context, t), child: Text(t.name))],
-      ),
-    );
+    final picked = await showPickerSheet<TeamProb>(context, title: '응원팀 선택', items: teams, label: (t) => t.name);
     if (picked != null) {
       await ref.read(communityRepositoryProvider).updateMe(favoriteTeamId: picked.id);
       ref.invalidate(meProvider);
@@ -114,24 +109,27 @@ class _CrowdTab extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: const Text('우승팀 예측'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            DropdownButton<TeamProb>(
-              value: team,
+        builder: (ctx, setState) => AppDialog(
+          icon: Icons.emoji_events,
+          title: '우승팀 예측',
+          subtitle: '가상 포인트로만 진행돼요',
+          confirmLabel: '예측 확정',
+          onConfirm: () => Navigator.pop(ctx, true),
+          child: Column(children: [
+            DropdownButtonFormField<TeamProb>(
+              initialValue: team,
               isExpanded: true,
+              borderRadius: BorderRadius.circular(18),
+              menuMaxHeight: 320,
               items: [for (final t in teams) DropdownMenuItem(value: t, child: Text('${t.name} (AI ${t.title}%)'))],
               onChanged: (v) => setState(() => team = v!),
             ),
-            Text('내가 믿는 우승 확률 ${conf.round()}%'),
+            const SizedBox(height: 16),
+            Text('내가 믿는 우승 확률 ${conf.round()}%', style: AppTextStyle.body),
             Slider(value: conf, min: 1, max: 99, onChanged: (v) => setState(() => conf = v)),
-            Text('베팅 ${stake.round()}P (가상 포인트)'),
+            Text('베팅 ${stake.round()}P', style: AppTextStyle.body),
             Slider(value: stake, min: 10, max: 500, divisions: 49, onChanged: (v) => setState(() => stake = v)),
           ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('예측 확정')),
-          ],
         ),
       ),
     );

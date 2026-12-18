@@ -37,7 +37,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final league = ref.watch(currentLeagueProvider).value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(league == null ? 'Vert' : '${league.name} ${league.season}'),
+        title: Text(league == null ? 'Vert' : '${league.season} 확률'),
         actions: const [LeaguePicker()],
       ),
       body: probs.when(
@@ -85,7 +85,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void _showPath(BuildContext context, TeamProb team) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColor.surface,
+      useRootNavigator: true,
       builder: (_) => _PathToGlory(team: team),
     );
   }
