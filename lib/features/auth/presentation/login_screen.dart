@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
+import '../../../core/components/bottom_action_view.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/auth_token.dart';
 import '../data/auth_repository.dart';
+import 'fields.dart';
 import 'signup_screen.dart';
 import 'widgets.dart';
 
@@ -45,11 +47,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: BottomActionView(
+              padding: 24,
+              center: true,
+              actions: [
+                // 좁은 화면이나 큰 글씨에서는 줄을 바꾼다
+                Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('계정이 없다면?', style: AppTextStyle.body.copyWith(color: AppColor.textSecondary)),
+                  TextButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
+                    child: const Text('회원가입', style: TextStyle(color: AppColor.primary)),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                FilledButton(onPressed: _busy ? null : _login, child: const Text('로그인')),
+              ],
+              children: [
                 Center(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(28),
@@ -69,20 +84,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   decoration: const InputDecoration(hintText: '이메일'),
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                PasswordField(
                   controller: _password,
-                  obscureText: true,
+                  hint: '비밀번호',
                   autofillHints: const [AutofillHints.password],
-                  decoration: const InputDecoration(hintText: '비밀번호'),
                   onSubmitted: (_) => _login(),
                 ),
-                const SizedBox(height: 20),
-                FilledButton(onPressed: _busy ? null : _login, child: const Text('로그인')),
-                TextButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
-                  child: const Text('회원가입', style: TextStyle(color: AppColor.primary)),
-                ),
-              ]),
+              ],
             ),
           ),
         ),
