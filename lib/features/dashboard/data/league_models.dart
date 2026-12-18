@@ -2,9 +2,10 @@ class League {
   final int id;
   final String name;
   final String season;
-  League({required this.id, required this.name, required this.season});
+  final String code;
+  League({required this.id, required this.name, required this.season, this.code = ''});
   factory League.fromJson(Map<String, dynamic> j) =>
-      League(id: j['id'], name: j['name'], season: j['season']);
+      League(id: j['id'], name: j['name'], season: j['season'], code: j['code'] ?? '');
 }
 
 class TeamProb {
