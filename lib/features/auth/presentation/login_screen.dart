@@ -53,7 +53,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               padding: 24,
               center: true,
               actions: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                // 좁은 화면이나 큰 글씨에서는 줄을 바꾼다
+                Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   Text('계정이 없다면?', style: AppTextStyle.body.copyWith(color: AppColor.textSecondary)),
                   TextButton(
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),

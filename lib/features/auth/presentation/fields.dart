@@ -166,6 +166,7 @@ class _VerifiedFieldState extends State<VerifiedField> {
           child: TextFormField(
             controller: widget.controller,
             enabled: !_verified,
+            readOnly: _busy, // 요청·확인 중에 값이 바뀌면 결과와 어긋난다
             autocorrect: false,
             keyboardType: widget.keyboardType,
             inputFormatters: widget.inputFormatters,

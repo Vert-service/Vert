@@ -45,9 +45,10 @@ class _ProfileState extends ConsumerState<_Profile> {
   );
 
   Future<void> _save(Future<void> Function() action, String done) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await action();
-      ref.invalidate(accountProvider);
+      container.invalidate(accountProvider);
       if (mounted) showMessage(context, done);
     } catch (e) {
       if (mounted) showMessage(context, apiError(e));

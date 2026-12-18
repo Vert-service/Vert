@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,5 +28,42 @@ void main() {
     await tester.tap(find.byTooltip('비밀번호 보기'));
     await tester.pump();
     expect(hidden(), isFalse);
+  });
+
+  testWidgets('인증번호를 요청하는 동안에는 값을 바꿀 수 없다', (tester) async {
+    final sending = Completer<void>();
+    final controller = TextEditingController(text: 'a@example.com');
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: VerifiedField(
+                controller: controller,
+                hint: '이메일',
+                label: '이메일',
+                sentMessage: '보냈습니다',
+                keyboardType: TextInputType.emailAddress,
+                validator: (_) => null,
+                request: (_) => sending.future,
+                verify: (_, _) async => 'token',
+                onVerified: (_) {}))));
+    bool readOnly() => tester.widget<EditableText>(find.byType(EditableText).first).readOnly;
+    await tester.tap(find.text('인증 요청'));
+    await tester.pump();
+    expect(readOnly(), isTrue);
+    sending.complete();
+    await tester.pump();
+    expect(readOnly(), isFalse);
+  });
+
+  testWidgets('좁은 화면에서 글씨를 키워도 회원가입 버튼이 넘치지 않는다', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)), child: child!),
+            home: const LoginScreen())));
+    expect(tester.takeException(), isNull);
+    expect(find.text('회원가입'), findsOneWidget);
   });
 }

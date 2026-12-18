@@ -42,6 +42,8 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     if (emailChanged && _emailToken == null) return showMessage(context, '새 이메일 인증을 완료해 주세요');
     if (phoneChanged && _phoneToken == null) return showMessage(context, '새 전화번호 인증을 완료해 주세요');
 
+    // 저장 중에 화면을 나가도 계정 정보는 새로 읽어야 한다
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
       await ref.read(authRepositoryProvider).update({
@@ -49,7 +51,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         if (emailChanged) ...{'email': email, 'email_verification_token': _emailToken},
         if (phoneChanged) ...{'phone': _phone.text, 'phone_verification_token': _phoneToken},
       });
-      ref.invalidate(accountProvider);
+      container.invalidate(accountProvider);
       if (!mounted) return;
       showMessage(context, '저장했습니다');
       Navigator.pop(context);
