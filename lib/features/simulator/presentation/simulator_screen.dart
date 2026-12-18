@@ -181,7 +181,9 @@ class _FixtureTile extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: ChoiceChip(
-              label: SizedBox(width: double.infinity, child: Text(label, textAlign: TextAlign.center)),
+              // 긴 팀 이름은 칸에 맞게 줄인다
+              label: SizedBox(
+                  width: double.infinity, child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1))),
               selected: picked == code,
               onSelected: (_) => ref.read(simProvider.notifier).setResult(fixture.id, code),
             ),

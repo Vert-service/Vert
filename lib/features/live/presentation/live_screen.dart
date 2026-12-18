@@ -30,9 +30,9 @@ class LiveScreen extends ConsumerWidget {
               for (final m in matches)
                 _Box(
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Expanded(child: Text(m['home'], style: AppTextStyle.body)),
+                    Expanded(child: Text(m['home_ko'] ?? m['home'], style: AppTextStyle.body)),
                     Text("${m['home_goals']} - ${m['away_goals']}  (${m['minute']}')", style: AppTextStyle.title),
-                    Expanded(child: Text(m['away'], textAlign: TextAlign.right, style: AppTextStyle.body)),
+                    Expanded(child: Text(m['away_ko'] ?? m['away'], textAlign: TextAlign.right, style: AppTextStyle.body)),
                   ]),
                 ),
             if ((d['briefing'] as String).isNotEmpty) ...[
@@ -46,7 +46,9 @@ class LiveScreen extends ConsumerWidget {
               const Text('우승 확률 추이', style: AppTextStyle.title),
               const SizedBox(height: 8),
               _Box(child: SizedBox(height: 180, child: CustomPaint(painter: _ChartPainter(timeline), size: Size.infinite))),
-              _Legend(names: (timeline.last['title'] as Map).keys.cast<String>().toList()),
+              _Legend(names: [
+                for (final n in (timeline.last['title'] as Map).keys) (d['names_ko']?[n] ?? n) as String,
+              ]),
             ],
             const SizedBox(height: 8),
             const Text('이벤트', style: AppTextStyle.title),
