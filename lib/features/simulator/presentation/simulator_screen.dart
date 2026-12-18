@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
 import '../../../core/components/league_picker.dart';
+import 'share_card.dart';
 import '../../../constants/text_style.dart';
 import '../../dashboard/data/league_models.dart';
 import '../../dashboard/data/league_repository.dart';
@@ -75,6 +76,14 @@ class SimulatorScreen extends ConsumerWidget {
         title: const Text('What-If 시뮬레이터'),
         actions: [
           const LeaguePicker(),
+          IconButton(
+            icon: const Icon(Icons.ios_share),
+            tooltip: '카드로 공유',
+            onPressed: () {
+              final teams = result.value;
+              if (teams != null) showShareCard(context, teams, base, sim.overrides.length, sim.modifiers.length);
+            },
+          ),
           TextButton(onPressed: ref.read(simProvider.notifier).reset, child: const Text('초기화')),
         ],
       ),
