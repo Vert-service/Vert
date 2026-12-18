@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/text_style.dart';
 import '../../../core/components/app_modal.dart';
+import '../../auth/presentation/profile_screen.dart';
 import '../../dashboard/data/league_repository.dart';
 import '../../predict/data/community_repository.dart';
 
@@ -16,6 +17,7 @@ class MoreScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('더보기')),
       body: ListView(children: [
+        ListTile(leading: const Icon(Icons.person), title: const Text('내 프로필'), onTap: () => open(const ProfileScreen())),
         ListTile(leading: const Icon(Icons.notifications), title: const Text('알림함'), onTap: () => open(const _InboxScreen())),
         ListTile(leading: const Icon(Icons.tune), title: const Text('알림 설정'), onTap: () => open(const _RulesScreen())),
         ListTile(leading: const Icon(Icons.workspace_premium), title: const Text('Pro 멤버십 / API'), onTap: () => open(const _ProScreen())),

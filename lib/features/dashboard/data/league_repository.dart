@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../auth/data/auth_repository.dart';
 import 'league_models.dart';
 
 class LeagueRepository {
@@ -60,7 +61,15 @@ final selectedLeagueIdProvider = NotifierProvider<SelectedLeagueId, int?>(Select
 final currentLeagueProvider = FutureProvider<League>((ref) async {
   final leagues = await ref.watch(leaguesProvider.future);
   final id = ref.watch(selectedLeagueIdProvider);
-  return leagues.firstWhere((l) => l.id == id, orElse: () => leagues.first);
+  if (id != null) return leagues.firstWhere((l) => l.id == id, orElse: () => leagues.first);
+  // 직접 고르기 전에는 가입할 때 선택한 선호 리그 (확률을 지원하지 않으면 첫 번째 리그)
+  String favorite = '';
+  try {
+    favorite = (await ref.watch(accountProvider.future))?.simCode ?? '';
+  } catch (_) {
+    // 계정 조회 실패는 리그 표시를 막지 않는다
+  }
+  return leagues.firstWhere((l) => l.code == favorite, orElse: () => leagues.first);
 });
 
 final probabilitiesProvider = FutureProvider<List<TeamProb>>((ref) async {

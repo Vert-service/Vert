@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../constants/color.dart';
+import '../../../constants/text_style.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/auth_token.dart';
+import '../data/auth_repository.dart';
+import 'signup_screen.dart';
+import 'widgets.dart';
+
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    setState(() => _busy = true);
+    try {
+      final token = await ref.read(authRepositoryProvider).login(_email.text.trim(), _password.text);
+      await ref.read(authTokenProvider.notifier).set(token);
+    } catch (e) {
+      if (mounted) showMessage(context, apiError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Image.asset(logoAsset, width: 112, height: 112, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('Vert', textAlign: TextAlign.center, style: AppTextStyle.title.copyWith(fontSize: 32)),
+                const SizedBox(height: 4),
+                const Text('살아있는 확률을 만나보세요', textAlign: TextAlign.center, style: AppTextStyle.caption),
+                const SizedBox(height: 32),
+                TextField(
+                  controller: _email,
+                  autocorrect: false,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: const InputDecoration(hintText: '이메일'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: const InputDecoration(hintText: '비밀번호'),
+                  onSubmitted: (_) => _login(),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(onPressed: _busy ? null : _login, child: const Text('로그인')),
+                TextButton(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
+                  child: const Text('회원가입', style: TextStyle(color: AppColor.primary)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
