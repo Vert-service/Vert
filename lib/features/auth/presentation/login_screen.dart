@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/auth_token.dart';
 import '../data/auth_repository.dart';
 import 'fields.dart';
+import 'password_reset_screen.dart';
 import 'signup_screen.dart';
 import 'widgets.dart';
 
@@ -89,6 +90,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   hint: '비밀번호',
                   autofillHints: const [AutofillHints.password],
                   onSubmitted: (_) => _login(),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordResetScreen())),
+                    child: Text('비밀번호를 잊으셨나요?', style: AppTextStyle.caption),
+                  ),
                 ),
               ],
             ),
