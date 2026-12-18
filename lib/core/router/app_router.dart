@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/live/presentation/live_screen.dart';
+import '../../features/more/presentation/more_screen.dart';
 import '../../features/predict/presentation/predict_screen.dart';
 import '../../features/simulator/presentation/simulator_screen.dart';
 
@@ -19,6 +20,7 @@ final appRouter = GoRouter(
             NavigationDestination(icon: Icon(Icons.tune), label: '시뮬레이터'),
             NavigationDestination(icon: Icon(Icons.sensors), label: '라이브'),
             NavigationDestination(icon: Icon(Icons.how_to_vote), label: '예측'),
+            NavigationDestination(icon: Icon(Icons.more_horiz), label: '더보기'),
           ],
         ),
       ),
@@ -27,6 +29,7 @@ final appRouter = GoRouter(
         StatefulShellBranch(routes: [GoRoute(path: '/simulator', builder: (_, _) => const SimulatorScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/live', builder: (_, _) => const LiveScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/predict', builder: (_, _) => const PredictScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/more', builder: (_, _) => const MoreScreen())]),
       ],
     ),
   ],
