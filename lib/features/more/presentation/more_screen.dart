@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/text_style.dart';
+import '../../../core/components/app_modal.dart';
 import '../../dashboard/data/league_repository.dart';
 import '../../predict/data/community_repository.dart';
 
@@ -94,28 +95,34 @@ class _RulesScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: const Text('알림 추가'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
+        builder: (ctx, setState) => AppDialog(
+          icon: Icons.notifications_active,
+          title: '알림 추가',
+          confirmLabel: '추가',
+          onConfirm: () => Navigator.pop(ctx, true),
+          child: Column(children: [
             SegmentedButton<String>(
-              segments: const [ButtonSegment(value: 'title_over', label: Text('우승 돌파')), ButtonSegment(value: 'upset_kickoff', label: Text('이변 킥오프'))],
+              segments: const [
+                ButtonSegment(value: 'title_over', label: Text('우승 돌파')),
+                ButtonSegment(value: 'upset_kickoff', label: Text('이변 킥오프')),
+              ],
               selected: {kind},
               onSelectionChanged: (s) => setState(() => kind = s.first),
             ),
+            const SizedBox(height: 14),
             if (kind == 'title_over')
-              DropdownButton<int>(
-                value: team,
+              DropdownButtonFormField<int>(
+                initialValue: team,
                 isExpanded: true,
+                borderRadius: BorderRadius.circular(18),
+                menuMaxHeight: 320,
                 items: [for (final t in teams) DropdownMenuItem(value: t.id, child: Text(t.name))],
                 onChanged: (v) => setState(() => team = v!),
               ),
-            Text('기준 ${th.round()}%'),
-            Slider(value: th, min: 5, max: 95, onChanged: (v) => setState(() => th = v)),
+            const SizedBox(height: 14),
+            Text('기준 ${th.round()}%', style: AppTextStyle.body),
+            Slider(value: th, min: 5, max: 95, divisions: 18, onChanged: (v) => setState(() => th = v)),
           ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('추가')),
-          ],
         ),
       ),
     );

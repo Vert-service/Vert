@@ -63,6 +63,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - assets/images/
+
+  fonts:
+    - family: TwaySky # 타이틀
+      fonts:
+        - asset: assets/fonts/tway_sky.ttf
+    - family: OneMobile # 본문 (ONE 모바일고딕)
+      fonts:
+        - asset: assets/fonts/one_mobile_light.ttf
+          weight: 400
+        - asset: assets/fonts/one_mobile_bold.ttf
+          weight: 700
+        - asset: assets/fonts/one_mobile_title.ttf
+          weight: 900
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
