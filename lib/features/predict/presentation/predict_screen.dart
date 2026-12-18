@@ -22,7 +22,7 @@ class PredictScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('예측'),
           actions: const [LeaguePicker()],
-          bottom: const TabBar(tabs: [Tab(text: 'AI vs 인간'), Tab(text: '경기 예측'), Tab(text: '랭킹'), Tab(text: '김칫국')]),
+          bottom: const TabBar(tabs: [Tab(text: 'AI vs 인간'), Tab(text: '경기 예측'), Tab(text: '랭킹'), Tab(text: '하입')]),
         ),
         body: const TabBarView(children: [_CrowdTab(), _MatchTab(), _RankingTab(), _OverconfidenceTab()]),
       ),
@@ -51,7 +51,7 @@ class _CrowdTab extends ConsumerWidget {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${me['nickname']} · ${me['tier']}${(me['badge'] ?? '') == '' ? '' : ' · ${me['badge']}'}', style: AppTextStyle.title),
+                Text(me['nickname'], style: AppTextStyle.title),
                 Text('${me['points']}P  ·  적중률 ${me['hit_rate'] == null ? '-' : '${me['hit_rate']}%'}', style: AppTextStyle.caption),
               ]),
             ),
@@ -186,9 +186,9 @@ class _RankingTab extends ConsumerWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Text('${i + 1}', style: AppTextStyle.title),
-            title: Text('${r['nickname']}${(r['badge'] ?? '') == '' ? '' : ' · ${r['badge']}'}', style: AppTextStyle.body),
+            title: Text(r['nickname'], style: AppTextStyle.body),
             subtitle: Text(
-                r['settled'] == 0 ? '아직 결과가 없어요' : '${r['tier']} · 적중률 ${r['hit_rate']}% (${r['hits']}/${r['settled']})',
+                r['settled'] == 0 ? '아직 결과가 없어요' : '적중률 ${r['hit_rate']}% (${r['hits']}/${r['settled']})',
                 style: AppTextStyle.caption),
             trailing: Text('${r['points']}P', style: AppTextStyle.number),
           ),
@@ -207,7 +207,7 @@ class _OverconfidenceTab extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => RetryView(message: '불러오지 못했습니다', onRetry: () => ref.invalidate(overconfidenceProvider)),
       data: (list) => RefreshList(onRefresh: () => ref.refresh(overconfidenceProvider.future), children: [
-        Text('팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
+        Text('하입 지수 · 팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
         if (list.isEmpty) Text('아직 응원팀을 설정한 팬 예측이 없습니다', style: AppTextStyle.body),
         for (final r in list)
           ListTile(
