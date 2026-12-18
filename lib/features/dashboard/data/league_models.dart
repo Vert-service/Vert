@@ -15,7 +15,7 @@ class TeamProb {
   final double title, top, relegation, avgPoints, avgRank;
   TeamProb.fromJson(Map<String, dynamic> j)
       : id = j['id'],
-        name = j['name'],
+        name = j['name_ko'] ?? j['name'],
         shortName = j['short_name'],
         title = (j['title'] as num).toDouble(),
         top = (j['top'] as num).toDouble(),
@@ -26,10 +26,10 @@ class TeamProb {
 
 class TeamRef {
   final int id;
-  final String shortName;
+  final String shortName; // 화면에 보이는 짧은 이름 (한글 이름이 있으면 우선)
   TeamRef.fromJson(Map<String, dynamic> j)
       : id = j['id'],
-        shortName = j['short_name'];
+        shortName = j['name_ko'] ?? j['short_name'];
 }
 
 class Fixture {
@@ -57,8 +57,8 @@ class KeyMatch {
   final double swing, titleIfWin, titleIfLose;
   KeyMatch.fromJson(Map<String, dynamic> j)
       : round = j['round'],
-        home = j['home'],
-        away = j['away'],
+        home = j['home_ko'] ?? j['home'],
+        away = j['away_ko'] ?? j['away'],
         swing = (j['swing'] as num).toDouble(),
         titleIfWin = (j['title_if_win'] as num).toDouble(),
         titleIfLose = (j['title_if_lose'] as num).toDouble();

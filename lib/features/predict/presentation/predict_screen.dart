@@ -63,14 +63,14 @@ class _CrowdTab extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Text('불러오지 못했습니다', style: AppTextStyle.body),
         data: (c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if ((c['headline'] as String).isNotEmpty) Text(c['headline'], style: AppTextStyle.title),
+          if ((c['headline'] as String).isNotEmpty) Text(c['headline_ko'] ?? c['headline'], style: AppTextStyle.title),
           Text('참여 ${c['participants']}명', style: AppTextStyle.caption),
           const SizedBox(height: 8),
           for (final t in (c['teams'] as List).cast<Json>())
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t['name'], style: AppTextStyle.body),
+                Text(t['name_ko'] ?? t['name'], style: AppTextStyle.body),
                 _Bar(label: 'AI', value: (t['ai'] as num).toDouble(), color: AppColor.primary),
                 _Bar(label: '유저', value: (t['crowd'] as num).toDouble(), color: AppColor.warning),
               ]),
@@ -84,7 +84,7 @@ class _CrowdTab extends ConsumerWidget {
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: Text('${p['team']} (${p['kind'] == 'champion' ? '우승' : '4강'}) · ${p['confidence']}%', style: AppTextStyle.body),
+            title: Text('${p['team_ko'] ?? p['team']} (${p['kind'] == 'champion' ? '우승' : '4강'}) · ${p['confidence']}%', style: AppTextStyle.body),
             subtitle: Text('베팅 ${p['stake']}P · 예측 시점 AI ${p['ai_prob']}%', style: AppTextStyle.caption),
             trailing: Text(p['settled'] ? '${p['payout']}P' : '진행 중', style: AppTextStyle.number),
           ),
@@ -204,7 +204,7 @@ class _OverconfidenceTab extends ConsumerWidget {
               const Text('팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
               for (final r in list)
                 ListTile(
-                  title: Text(r['team'], style: AppTextStyle.body),
+                  title: Text(r['team_ko'] ?? r['team'], style: AppTextStyle.body),
                   subtitle: Text('팬 ${r['fans']}명', style: AppTextStyle.caption),
                   trailing: Text('${(r['index'] as num) > 0 ? '+' : ''}${r['index']}%p', style: AppTextStyle.number),
                 ),
@@ -243,7 +243,7 @@ class _MatchTab extends ConsumerWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
-              Text('R${m['round']}  ${m['home']} vs ${m['away']}', style: AppTextStyle.body),
+              Text('R${m['round']}  ${m['home_ko'] ?? m['home']} vs ${m['away_ko'] ?? m['away']}', style: AppTextStyle.body),
               const SizedBox(height: 10),
               SegmentedButton<String>(
                 emptySelectionAllowed: true,
