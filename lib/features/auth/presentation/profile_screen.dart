@@ -42,6 +42,7 @@ class _ProfileState extends ConsumerState<_Profile> {
     league: widget.account.league,
     club: widget.account.club,
     player: widget.account.player,
+    sports: widget.account.sports.toSet(),
   );
 
   Future<void> _save(Future<void> Function() action, String done) async {

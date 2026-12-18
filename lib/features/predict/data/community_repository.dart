@@ -39,7 +39,11 @@ class CommunityRepository {
   Future<List<Json>> notifications() => _list('/notifications/');
   Future<void> markRead() => _dio.post('/notifications/');
   Future<int> checkAlerts() async => (await _dio.post('/alerts/check/')).data['created'] as int;
-  Future<Json> proStatus() async => Map<String, dynamic>.from((await _dio.get('/pro/status/')).data);
+  Future<Json> _json(String path) async => Map<String, dynamic>.from((await _dio.get(path)).data);
+  Future<Json> membership() => _json('/membership/');
+  Future<Json> points() => _json('/points/');
+  Future<Json> checkIn() async => Map<String, dynamic>.from((await _dio.post('/points/checkin/')).data);
+  Future<void> redeem(String item) => _dio.post('/points/redeem/', data: {'item': item});
 }
 
 final communityRepositoryProvider = Provider((ref) => CommunityRepository(ref.watch(dioProvider)));
@@ -63,4 +67,5 @@ final matchPredictionsProvider = FutureProvider.autoDispose<List<Json>>(
 final rulesProvider = FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).rules());
 final notificationsProvider =
     FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).notifications());
-final proStatusProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).proStatus());
+final membershipProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).membership());
+final pointsProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).points());

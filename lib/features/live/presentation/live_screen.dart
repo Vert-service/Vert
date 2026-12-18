@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
 import '../../../core/components/league_picker.dart';
+import '../../../core/components/refresh_list.dart';
 import '../data/live_repository.dart';
 
-const _lineColors = [AppColor.primary, AppColor.warning, AppColor.danger, Color(0xFF6CA8FF), Color(0xFFC792EA)];
+List<Color> get _lineColors => [AppColor.primary, AppColor.warning, AppColor.danger, const Color(0xFF6CA8FF), const Color(0xFFC792EA)];
 
 class LiveScreen extends ConsumerWidget {
   const LiveScreen({super.key});
@@ -18,14 +19,14 @@ class LiveScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Matchday Live'), actions: const [LeaguePicker()]),
       body: live.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('라이브 정보를 불러오지 못했습니다', style: AppTextStyle.body)),
+        error: (_, _) => Center(child: Text('라이브 정보를 불러오지 못했습니다', style: AppTextStyle.body)),
         data: (d) {
           final matches = (d['matches'] as List).cast<Json>();
           final events = (d['events'] as List).cast<Json>();
           final timeline = (d['timeline'] as List).cast<Json>();
-          return ListView(padding: const EdgeInsets.all(16), children: [
+          return RefreshList(onRefresh: () => ref.refresh(liveProvider.future), children: [
             if (matches.isEmpty)
-              const _Box(child: Text('지금 진행 중인 경기가 없습니다', style: AppTextStyle.body))
+              _Box(child: Text('지금 진행 중인 경기가 없습니다', style: AppTextStyle.body))
             else
               for (final m in matches)
                 _Box(
@@ -36,22 +37,23 @@ class LiveScreen extends ConsumerWidget {
                   ]),
                 ),
             if ((d['briefing'] as String).isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Text('AI 브리핑 · 오늘 밤의 나비효과', style: AppTextStyle.title),
-              const SizedBox(height: 8),
+              const SizedBox(height: 24),
+              Text('AI 브리핑 · 오늘 밤의 나비효과', style: AppTextStyle.title),
+              const SizedBox(height: 12),
               _Box(child: Text(d['briefing'], style: AppTextStyle.body)),
             ],
             if (timeline.length >= 2) ...[
-              const SizedBox(height: 8),
-              const Text('우승 확률 추이', style: AppTextStyle.title),
-              const SizedBox(height: 8),
+              const SizedBox(height: 24),
+              Text('우승 확률 추이', style: AppTextStyle.title),
+              const SizedBox(height: 12),
               _Box(child: SizedBox(height: 180, child: CustomPaint(painter: _ChartPainter(timeline), size: Size.infinite))),
               _Legend(names: [
                 for (final n in (timeline.last['title'] as Map).keys) (d['names_ko']?[n] ?? n) as String,
               ]),
             ],
-            const SizedBox(height: 8),
-            const Text('이벤트', style: AppTextStyle.title),
+            const SizedBox(height: 24),
+            Text('이벤트', style: AppTextStyle.title),
+            const SizedBox(height: 4),
             for (final e in events)
               ListTile(
                 dense: true,

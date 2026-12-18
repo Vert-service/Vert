@@ -6,16 +6,19 @@ import '../../constants/text_style.dart';
 class AppTheme {
   static const radius = 16.0;
 
-  static ThemeData get dark {
+  static ThemeData get current {
+    final brightness = AppColor.light ? Brightness.light : Brightness.dark;
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: brightness,
       fontFamily: AppFont.body,
       scaffoldBackgroundColor: AppColor.background,
-      colorScheme: const ColorScheme.dark(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColor.primary,
+        brightness: brightness,
         primary: AppColor.primary,
         onPrimary: AppColor.background,
-        secondaryContainer: Color(0xFF1F4A3C),
+        secondaryContainer: AppColor.selected,
         onSecondaryContainer: AppColor.primary, // 선택된 탭·세그먼트 글씨
         surface: AppColor.surface,
         error: AppColor.danger,
@@ -32,20 +35,20 @@ class AppTheme {
         headlineSmall: title(t.headlineSmall),
         titleLarge: title(t.titleLarge),
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColor.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: AppTextStyle.title,
       ),
-      navigationBarTheme: const NavigationBarThemeData(backgroundColor: AppColor.surface),
+      navigationBarTheme: NavigationBarThemeData(backgroundColor: AppColor.surface),
       popupMenuTheme: PopupMenuThemeData(
-        color: const Color(0xFF222835),
+        color: AppColor.field,
         elevation: 12,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Color(0xFF2E3544)),
+          side: BorderSide(color: AppColor.border),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -53,21 +56,21 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         titleTextStyle: AppTextStyle.title,
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColor.surface,
         showDragHandle: true,
-        dragHandleColor: Color(0xFF3A4152),
+        dragHandleColor: AppColor.border,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: const Color(0xFF222835), // 배경·다이얼로그 양쪽에서 구분되는 색
+        fillColor: AppColor.field, // 배경·다이얼로그 양쪽에서 구분되는 색
         hintStyle: AppTextStyle.body.copyWith(color: AppColor.textSecondary),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(radius), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: const BorderSide(color: AppColor.primary, width: 1.4),
+          borderSide: BorderSide(color: AppColor.primary, width: 1.4),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

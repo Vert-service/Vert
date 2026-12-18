@@ -108,7 +108,7 @@ class _Card extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('VERT · $leagueName',
-            style: const TextStyle(fontFamily: AppFont.title, fontSize: 18, color: AppColor.primary)),
+            style: TextStyle(fontFamily: AppFont.title, fontSize: 18, color: AppColor.primary)),
         const SizedBox(height: 4),
         Text('경기 $picks개 · 시나리오 $scenarios개를 바꿨더니', style: AppTextStyle.caption),
         const SizedBox(height: 20),
@@ -116,14 +116,14 @@ class _Card extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(t.name, style: AppTextStyle.title)),
             Text('${t.title.toStringAsFixed(1)}%',
-                style: const TextStyle(fontFamily: AppFont.body, fontSize: 22, fontWeight: FontWeight.w700, color: AppColor.primary)),
+                style: TextStyle(fontFamily: AppFont.body, fontSize: 22, fontWeight: FontWeight.w700, color: AppColor.primary)),
           ]),
           if (baseMap[t.id] != null)
             Text('기존 ${baseMap[t.id]!.toStringAsFixed(1)}% → ${(t.title - baseMap[t.id]!) >= 0 ? '+' : ''}${(t.title - baseMap[t.id]!).toStringAsFixed(1)}%p',
                 style: AppTextStyle.caption),
           const SizedBox(height: 12),
         ],
-        const Text('우승 확률 · 몬테카를로 10,000회', style: AppTextStyle.caption),
+        Text('우승 확률 · 몬테카를로 10,000회', style: AppTextStyle.caption),
       ]),
     );
   }

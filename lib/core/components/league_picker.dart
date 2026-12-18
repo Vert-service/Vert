@@ -20,14 +20,14 @@ class LeaguePicker extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(14, 8, selectable ? 8 : 14, 8),
       decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(24)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.public, size: 16, color: AppColor.primary),
+        Icon(Icons.public, size: 16, color: AppColor.primary),
         const SizedBox(width: 6),
         // AppBar actions 는 폭 제한이 없어서 긴 이름은 직접 제한한다
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.35),
           child: Text(current.name, style: AppTextStyle.body, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
-        if (selectable) const Icon(Icons.keyboard_arrow_down, size: 18, color: AppColor.textSecondary),
+        if (selectable) Icon(Icons.keyboard_arrow_down, size: 18, color: AppColor.textSecondary),
       ]),
     );
     return Padding(
@@ -49,7 +49,7 @@ class LeaguePicker extends ConsumerWidget {
                       child: Text(l.name,
                           style: AppTextStyle.body.copyWith(color: l.id == current.id ? AppColor.primary : null)),
                     ),
-                    if (l.id == current.id) const Icon(Icons.check_circle, size: 18, color: AppColor.primary),
+                    if (l.id == current.id) Icon(Icons.check_circle, size: 18, color: AppColor.primary),
                   ]),
                 ),
             ],

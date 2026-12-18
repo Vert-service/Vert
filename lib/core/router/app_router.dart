@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../components/sport_scaffold.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/live/presentation/live_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
@@ -11,7 +12,8 @@ final appRouter = GoRouter(
   routes: [
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => Scaffold(
-        body: shell,
+        // 마지막 탭(더보기)은 종목과 무관하다
+        body: SportScaffold(enabled: shell.currentIndex < 4, child: shell),
         bottomNavigationBar: NavigationBar(
           selectedIndex: shell.currentIndex,
           onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),

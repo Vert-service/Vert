@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../constants/color.dart';
+import '../../../constants/sports.dart';
 import '../../../constants/text_style.dart';
 import '../../../core/network/api_client.dart';
 import '../data/account.dart';
@@ -40,7 +41,7 @@ class ProfilePhoto extends StatelessWidget {
         onTap: () => _pick(context),
         child: Stack(children: [
           CircleAvatar(radius: 48, backgroundColor: AppColor.surface, backgroundImage: image),
-          const Positioned(
+          Positioned(
             right: 0,
             bottom: 0,
             child: CircleAvatar(
@@ -61,12 +62,14 @@ void showMessage(BuildContext context, String text) =>
 class Preferences {
   final String sport;
   final CatalogRef? league, club, player;
-  const Preferences({this.sport = 'football', this.league, this.club, this.player});
+  final Set<String> sports;
+  const Preferences({this.sport = 'football', this.league, this.club, this.player, this.sports = const {}});
 
   Map<String, dynamic> toJson() => {
         'favorite_league_id': league?.id,
         'favorite_club_id': club?.id,
         'favorite_player_id': player?.id,
+        'sports': sports.toList(),
       };
 }
 
@@ -75,8 +78,6 @@ class PreferenceFields extends ConsumerWidget {
   final Preferences value;
   final ValueChanged<Preferences> onChanged;
   const PreferenceFields({super.key, required this.value, required this.onChanged});
-
-  static const _sports = {'football': '축구', 'baseball': '야구', 'basketball': '농구', 'volleyball': '배구'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,18 +94,36 @@ class PreferenceFields extends ConsumerWidget {
 
     final league = value.league, club = value.club;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('관심 종목 (여러 개 선택 가능)', style: AppTextStyle.caption),
+      Wrap(spacing: 8, children: [
+        for (final s in sportNames.entries)
+          FilterChip(
+            label: Text(s.value),
+            selected: value.sports.contains(s.key),
+            onSelected: (on) => onChanged(Preferences(
+              sport: value.sport,
+              league: league,
+              club: club,
+              player: value.player,
+              sports: on ? {...value.sports, s.key} : ({...value.sports}..remove(s.key)),
+            )),
+          ),
+      ]),
+      const SizedBox(height: 12),
+      Text('선호 리그의 종목', style: AppTextStyle.caption),
+      const SizedBox(height: 6),
       SegmentedButton<String>(
         showSelectedIcon: false,
-        segments: [for (final s in _sports.entries) ButtonSegment(value: s.key, label: Text(s.value))],
+        segments: [for (final s in sportNames.entries) ButtonSegment(value: s.key, label: Text(s.value))],
         selected: {value.sport},
-        onSelectionChanged: (s) => onChanged(Preferences(sport: s.first)),
+        onSelectionChanged: (s) => onChanged(Preferences(sport: s.first, sports: value.sports)),
       ),
       const SizedBox(height: 12),
       _Field(
         label: '선호 리그',
         value: league?.name,
         onTap: () => pick('리그 선택', (q, p) => repo.leagues(value.sport, q, p),
-            (v) => onChanged(Preferences(sport: value.sport, league: v))),
+            (v) => onChanged(Preferences(sport: value.sport, league: v, sports: value.sports))),
       ),
       _Field(
         label: '선호 구단',
@@ -112,7 +131,7 @@ class PreferenceFields extends ConsumerWidget {
         onTap: league == null
             ? null
             : () => pick('구단 선택', (q, p) => repo.clubs(league.id, q, p),
-                (v) => onChanged(Preferences(sport: value.sport, league: league, club: v))),
+                (v) => onChanged(Preferences(sport: value.sport, league: league, club: v, sports: value.sports))),
       ),
       _Field(
         label: '선호 선수',
@@ -120,7 +139,7 @@ class PreferenceFields extends ConsumerWidget {
         onTap: club == null
             ? null
             : () => pick('선수 선택', (q, p) => repo.players(club.id, q, p),
-                (v) => onChanged(Preferences(sport: value.sport, league: league, club: club, player: v))),
+                (v) => onChanged(Preferences(sport: value.sport, league: league, club: club, player: v, sports: value.sports))),
       ),
     ]);
   }
@@ -229,7 +248,7 @@ class _SearchSheetState extends State<_SearchSheet> {
             child: _error != null
                 ? Center(child: TextButton(onPressed: () => _load(reset: true), child: Text('$_error\n다시 시도')))
                 : !_loading && _items.isEmpty
-                    ? const Center(child: Text('결과가 없습니다', style: AppTextStyle.caption))
+                    ? Center(child: Text('결과가 없습니다', style: AppTextStyle.caption))
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                         itemCount: _items.length + (_loading || _hasMore ? 1 : 0),

@@ -7,7 +7,7 @@ import '../../../constants/text_style.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
 
-enum ProbMetric { title, top, relegation }
+enum ProbMetric { standings, title, top, relegation }
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -19,14 +19,26 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   ProbMetric _metric = ProbMetric.title;
 
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(leaguesProvider)
+      ..invalidate(standingsProvider);
+    try {
+      ref.invalidate(probabilitiesProvider);
+      await ref.read(probabilitiesProvider.future);
+    } catch (_) {
+      // 오류는 화면이 보여 준다
+    }
+  }
+
   double _value(TeamProb t) => switch (_metric) {
-        ProbMetric.title => t.title,
+        ProbMetric.standings || ProbMetric.title => t.title,
         ProbMetric.top => t.top,
         ProbMetric.relegation => t.relegation,
       };
 
   Color get _color => switch (_metric) {
-        ProbMetric.title => AppColor.primary,
+        ProbMetric.standings || ProbMetric.title => AppColor.primary,
         ProbMetric.top => AppColor.warning,
         ProbMetric.relegation => AppColor.danger,
       };
@@ -37,14 +49,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final league = ref.watch(currentLeagueProvider).value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(league == null ? 'Vert' : '${league.season} 확률'),
+        title: Text(league == null ? 'Vert' : '${league.season} ${_metric == ProbMetric.standings ? '순위' : '확률'}'),
         actions: const [LeaguePicker()],
       ),
       body: probs.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('서버에 연결할 수 없습니다', style: AppTextStyle.body),
+            Text('서버에 연결할 수 없습니다', style: AppTextStyle.body),
             TextButton(onPressed: () => ref.invalidate(probabilitiesProvider), child: const Text('다시 시도')),
           ]),
         ),
@@ -54,7 +66,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: SegmentedButton<ProbMetric>(
+                showSelectedIcon: false,
                 segments: const [
+                  ButtonSegment(value: ProbMetric.standings, label: Text('순위')),
                   ButtonSegment(value: ProbMetric.title, label: Text('우승')),
                   ButtonSegment(value: ProbMetric.top, label: Text('4강')),
                   ButtonSegment(value: ProbMetric.relegation, label: Text('강등')),
@@ -63,9 +77,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 onSelectionChanged: (s) => setState(() => _metric = s.first),
               ),
             ),
+            if (league != null && !league.live)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('예시 데이터예요 · 실제 순위와 다를 수 있어요', style: AppTextStyle.caption),
+              ),
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: _metric == ProbMetric.standings ? const _Standings() : ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 itemCount: sorted.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (_, i) => _TeamRow(
@@ -74,6 +96,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   color: _color,
                   onTap: () => _showPath(context, sorted[i]),
                 ),
+              ),
               ),
             ),
           ]);
@@ -87,6 +110,42 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       context: context,
       useRootNavigator: true,
       builder: (_) => _PathToGlory(team: team),
+    );
+  }
+}
+
+/// 공식 순위표
+class _Standings extends ConsumerWidget {
+  const _Standings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(standingsProvider);
+    Widget cell(String text, TextStyle style, [double width = 40]) =>
+        SizedBox(width: width, child: Text(text, textAlign: TextAlign.right, style: style));
+    Widget line(String rank, String name, String played, String diff, String points, TextStyle style) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(children: [
+            SizedBox(width: 28, child: Text(rank, style: style)),
+            Expanded(child: Text(name, style: style, overflow: TextOverflow.ellipsis)),
+            cell(played, style),
+            cell(diff, style, 48),
+            cell(points, style, 48),
+          ]),
+        );
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: rows.when(
+        loading: () => const [Center(child: CircularProgressIndicator())],
+        error: (_, _) => [Text('순위를 불러오지 못했습니다', style: AppTextStyle.body)],
+        data: (list) => [
+          line('#', '팀', '경기', '득실', '승점', AppTextStyle.caption),
+          for (final t in list)
+            line('${t['rank']}', t['name_ko'] ?? t['name'], (t['played'] ?? 0) == 0 ? '-' : '${t['played']}',
+                '${t['goal_diff']}', '${t['points']}', AppTextStyle.body),
+        ],
+      ),
     );
   }
 }
@@ -138,11 +197,11 @@ class _PathToGlory extends ConsumerWidget {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${team.name} · Path to Glory', style: AppTextStyle.title),
         const SizedBox(height: 4),
-        const Text('우승 확률을 가장 크게 흔드는 승부처 3경기', style: AppTextStyle.caption),
+        Text('우승 확률을 가장 크게 흔드는 승부처 3경기', style: AppTextStyle.caption),
         const SizedBox(height: 16),
         matches.when(
           loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          error: (_, _) => const Text('불러오지 못했습니다', style: AppTextStyle.body),
+          error: (_, _) => Text('불러오지 못했습니다', style: AppTextStyle.body),
           data: (list) => Column(
             children: [
               for (final m in list)
