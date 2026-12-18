@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vert/core/network/device_id.dart';
+import 'package:vert/features/auth/data/auth_repository.dart';
 import 'package:vert/features/auth/presentation/fields.dart';
 import 'package:vert/features/auth/presentation/login_screen.dart';
 
@@ -80,4 +82,43 @@ void main() {
     await tester.pump();
     expect(find.text('이메일 인증을 완료해 주세요'), findsOneWidget);
   });
+
+  testWidgets('저장 중에 뒤로 가면 로그인 화면은 닫지 않는다', (tester) async {
+    final repo = _SlowResetRepository();
+    await tester.pumpWidget(ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repo)], child: const MaterialApp(home: LoginScreen())));
+    await tester.tap(find.text('비밀번호를 잊으셨나요?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, '가입한 이메일'), 'a@example.com');
+    await tester.tap(find.text('인증 요청'));
+    await tester.pump();
+    await tester.enterText(find.widgetWithText(TextField, '인증번호 6자리'), '123456');
+    await tester.tap(find.text('확인'));
+    await tester.pump();
+    await tester.enterText(find.widgetWithText(TextFormField, '새 비밀번호'), 'New-pass-2026!');
+    await tester.enterText(find.widgetWithText(TextFormField, '새 비밀번호 확인'), 'New-pass-2026!');
+    await tester.tap(find.widgetWithText(FilledButton, '비밀번호 변경'));
+    await tester.pump();
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50)); // 닫히는 전환 중
+    repo.done.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('로그인'), findsOneWidget);
+  });
+}
+
+class _SlowResetRepository extends AuthRepository {
+  _SlowResetRepository() : super(Dio());
+  final done = Completer<void>();
+
+  @override
+  Future<void> requestPasswordCode(String email) async {}
+
+  @override
+  Future<String> verifyCode(String email, String code) async => 'token';
+
+  @override
+  Future<void> resetPassword(String email, String token, String password) => done.future;
 }

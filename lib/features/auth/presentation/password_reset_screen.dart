@@ -36,7 +36,8 @@ class _PasswordResetScreenState extends ConsumerState<PasswordResetScreen> {
     setState(() => _busy = true);
     try {
       await ref.read(authRepositoryProvider).resetPassword(_email.text.trim(), token, _password.text);
-      if (!mounted) return;
+      // 뒤로 가는 중에도 mounted 라서, 현재 화면일 때만 닫는다 (아니면 로그인 화면이 닫힌다)
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       showMessage(context, '비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요');
       Navigator.pop(context);
     } catch (e) {
