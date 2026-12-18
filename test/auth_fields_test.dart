@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vert/core/network/device_id.dart';
 import 'package:vert/features/auth/presentation/fields.dart';
 import 'package:vert/features/auth/presentation/login_screen.dart';
 
@@ -65,5 +66,18 @@ void main() {
             home: const LoginScreen())));
     expect(tester.takeException(), isNull);
     expect(find.text('회원가입'), findsOneWidget);
+  });
+
+  testWidgets('로그인 화면에서 비밀번호 재설정으로 이동하고, 인증 전에는 바꿀 수 없다', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+        overrides: [deviceIdProvider.overrideWithValue('test-device')], child: const MaterialApp(home: LoginScreen())));
+    await tester.tap(find.text('비밀번호를 잊으셨나요?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, '가입한 이메일'), 'a@example.com');
+    await tester.enterText(find.widgetWithText(TextFormField, '새 비밀번호'), 'New-pass-2026!');
+    await tester.enterText(find.widgetWithText(TextFormField, '새 비밀번호 확인'), 'New-pass-2026!');
+    await tester.tap(find.widgetWithText(FilledButton, '비밀번호 변경'));
+    await tester.pump();
+    expect(find.text('이메일 인증을 완료해 주세요'), findsOneWidget);
   });
 }

@@ -16,6 +16,11 @@ class AuthRepository {
   Future<String> verifyCode(String email, String code) async =>
       (await _dio.post('/auth/email/verify/', data: {'email': email, 'code': code})).data['verification_token'];
 
+  Future<void> requestPasswordCode(String email) => _dio.post('/auth/password/request/', data: {'email': email});
+
+  Future<void> resetPassword(String email, String token, String password) => _dio.post('/auth/password/reset/',
+      data: {'email': email, 'verification_token': token, 'password': password});
+
   Future<void> requestPhoneCode(String phone) => _dio.post('/auth/phone/request/', data: {'phone': phone});
 
   Future<String> verifyPhoneCode(String phone, String code) async =>
