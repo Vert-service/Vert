@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
 import '../../../core/components/app_modal.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/components/league_picker.dart';
 import '../../dashboard/data/league_models.dart';
 import '../../dashboard/data/league_repository.dart';
@@ -15,14 +16,14 @@ class PredictScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('예측'),
           actions: const [LeaguePicker()],
-          bottom: const TabBar(tabs: [Tab(text: 'AI vs 인간'), Tab(text: '랭킹'), Tab(text: '김칫국 지수')]),
+          bottom: const TabBar(tabs: [Tab(text: 'AI vs 인간'), Tab(text: '경기 예측'), Tab(text: '랭킹'), Tab(text: '김칫국')]),
         ),
-        body: const TabBarView(children: [_CrowdTab(), _RankingTab(), _OverconfidenceTab()]),
+        body: const TabBarView(children: [_CrowdTab(), _MatchTab(), _RankingTab(), _OverconfidenceTab()]),
       ),
     );
   }
@@ -211,3 +212,56 @@ class _OverconfidenceTab extends ConsumerWidget {
     );
   }
 }
+
+class _MatchTab extends ConsumerWidget {
+  const _MatchTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final matches = ref.watch(matchPredictionsProvider);
+
+    Future<void> pick(int match, String value) async {
+      try {
+        final league = await ref.read(currentLeagueProvider.future);
+        await ref.read(communityRepositoryProvider).predictMatch(league.id, match, value);
+        ref.invalidate(matchPredictionsProvider);
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
+      }
+    }
+
+    return matches.when(
+      skipLoadingOnRefresh: true,
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text(apiError(e), style: AppTextStyle.body)),
+      data: (list) => ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('경기가 끝나면 적중 여부를 알림으로 알려드려요', style: AppTextStyle.caption),
+        const SizedBox(height: 12),
+        for (final m in list)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(16)),
+            child: Column(children: [
+              Text('R${m['round']}  ${m['home']} vs ${m['away']}', style: AppTextStyle.body),
+              const SizedBox(height: 10),
+              SegmentedButton<String>(
+                emptySelectionAllowed: true,
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'H', label: Text('홈 승')),
+                  ButtonSegment(value: 'D', label: Text('무')),
+                  ButtonSegment(value: 'A', label: Text('원정 승')),
+                ],
+                selected: {if (m['pick'] != null) m['pick'] as String},
+                onSelectionChanged: (s) {
+                  if (s.isNotEmpty) pick(m['id'], s.first);
+                },
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+

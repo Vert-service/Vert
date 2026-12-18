@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
 import '../../../core/components/app_modal.dart';
+import '../../../core/network/api_client.dart';
 import '../../auth/presentation/profile_screen.dart';
 import '../../dashboard/data/league_repository.dart';
 import '../../predict/data/community_repository.dart';
@@ -61,77 +63,125 @@ class _RulesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rules = ref.watch(rulesProvider);
+    final prefs = ref.watch(alertPreferencesProvider);
+    final rules = ref.watch(rulesProvider).value ?? const [];
+    final upsets = rules.where((r) => r['kind'] == 'upset_kickoff').toList();
+
+    Future<void> save(Json body) async {
+      try {
+        await ref.read(communityRepositoryProvider).updateAlertPreferences(body);
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
+      }
+      ref.invalidate(alertPreferencesProvider);
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('알림 설정')),
-      floatingActionButton: FloatingActionButton(onPressed: () => _add(context, ref), child: const Icon(Icons.add)),
-      body: rules.when(
+      body: prefs.when(
+        skipLoadingOnRefresh: true,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
-        data: (list) => list.isEmpty
-            ? const Center(child: Text('+ 버튼으로 알림을 추가하세요', style: AppTextStyle.body))
-            : ListView(children: [
-                for (final r in list)
-                  ListTile(
-                    title: Text(r['kind'] == 'title_over' ? '${r['team']} 우승 확률 ${r['threshold']}% 돌파' : '이변 확률 ${r['threshold']}% 이상 경기 킥오프', style: AppTextStyle.body),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () async {
-                        await ref.read(communityRepositoryProvider).deleteRule(r['id']);
-                        ref.invalidate(rulesProvider);
-                      },
-                    ),
-                  ),
-              ]),
+        error: (e, _) => Center(child: Text(apiError(e), style: AppTextStyle.body)),
+        data: (p) => ListView(padding: const EdgeInsets.all(16), children: [
+          _toggle('내가 예측한 경기 결과', '적중 여부를 알려드려요', p['predicted_results'],
+              (v) => save({'predicted_results': v})),
+          _toggle('선호 구단 경기 결과', p['favorite_team'] ?? '선호 구단을 설정하면 받을 수 있어요', p['favorite_results'],
+              (v) => save({'favorite_results': v})),
+          _toggle('선호 구단 우승 확률 돌파', '아래 기준을 넘으면 알려드려요', p['title_enabled'],
+              (v) => save({'title_enabled': v})),
+          if (p['title_enabled'] == true)
+            _ThresholdSlider(value: p['title_threshold'], onSave: (v) => save({'title_threshold': v})),
+          const SizedBox(height: 16),
+          const Text('추가 알림', style: AppTextStyle.title),
+          for (final r in upsets)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('이변 확률 ${r['threshold']}% 이상 경기 킥오프', style: AppTextStyle.body),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  await ref.read(communityRepositoryProvider).deleteRule(r['id']);
+                  ref.invalidate(rulesProvider);
+                },
+              ),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _addUpset(context, ref),
+            icon: const Icon(Icons.add),
+            label: const Text('이변 경기 알림 추가'),
+          ),
+        ]),
       ),
     );
   }
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final teams = await ref.read(probabilitiesProvider.future);
+  Widget _toggle(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(title, style: AppTextStyle.body),
+        subtitle: Text(subtitle, style: AppTextStyle.caption),
+        value: value,
+        onChanged: onChanged,
+      );
+
+  Future<void> _addUpset(BuildContext context, WidgetRef ref) async {
     final league = await ref.read(currentLeagueProvider.future);
     if (!context.mounted) return;
-    String kind = 'title_over';
-    int team = teams.first.id;
-    double th = 50;
+    double th = 40;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AppDialog(
-          icon: Icons.notifications_active,
-          title: '알림 추가',
+          icon: Icons.bolt,
+          title: '이변 경기 알림',
+          subtitle: '${league.name}의 이변 확률이 높은 경기가 시작하면 알려드려요',
           confirmLabel: '추가',
           onConfirm: () => Navigator.pop(ctx, true),
           child: Column(children: [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'title_over', label: Text('우승 돌파')),
-                ButtonSegment(value: 'upset_kickoff', label: Text('이변 킥오프')),
-              ],
-              selected: {kind},
-              onSelectionChanged: (s) => setState(() => kind = s.first),
-            ),
-            const SizedBox(height: 14),
-            if (kind == 'title_over')
-              DropdownButtonFormField<int>(
-                initialValue: team,
-                isExpanded: true,
-                borderRadius: BorderRadius.circular(18),
-                menuMaxHeight: 320,
-                items: [for (final t in teams) DropdownMenuItem(value: t.id, child: Text(t.name))],
-                onChanged: (v) => setState(() => team = v!),
-              ),
-            const SizedBox(height: 14),
-            Text('기준 ${th.round()}%', style: AppTextStyle.body),
+            Text('이변 확률 ${th.round()}% 이상', style: AppTextStyle.body),
             Slider(value: th, min: 5, max: 95, divisions: 18, onChanged: (v) => setState(() => th = v)),
           ]),
         ),
       ),
     );
     if (ok == true) {
-      await ref.read(communityRepositoryProvider).addRule(league.id, kind, th.roundToDouble(), team: kind == 'title_over' ? team : null);
+      await ref.read(communityRepositoryProvider).addRule(league.id, 'upset_kickoff', th.roundToDouble());
       ref.invalidate(rulesProvider);
     }
+  }
+}
+
+/// 5% 단위 우승 확률 기준
+class _ThresholdSlider extends StatefulWidget {
+  final int value;
+  final ValueChanged<int> onSave;
+  const _ThresholdSlider({required this.value, required this.onSave});
+
+  @override
+  State<_ThresholdSlider> createState() => _ThresholdSliderState();
+}
+
+class _ThresholdSliderState extends State<_ThresholdSlider> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _dragging ?? widget.value.toDouble();
+    return Column(children: [
+      Text('${value.round()}%', style: AppTextStyle.title.copyWith(color: AppColor.primary)),
+      Slider(
+        value: value,
+        min: 5,
+        max: 95,
+        divisions: 18,
+        label: '${value.round()}%',
+        onChanged: (v) => setState(() => _dragging = v),
+        onChangeEnd: (v) {
+          setState(() => _dragging = null);
+          widget.onSave(v.round());
+        },
+      ),
+    ]);
   }
 }
 
