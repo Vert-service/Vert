@@ -73,7 +73,7 @@ class SimulatorScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('What-If 시뮬레이터'),
+        title: const Text('시뮬레이터'),
         actions: [
           const LeaguePicker(),
           IconButton(
@@ -81,7 +81,10 @@ class SimulatorScreen extends ConsumerWidget {
             tooltip: '카드로 공유',
             onPressed: () {
               final teams = result.value;
-              if (teams != null) showShareCard(context, teams, base, sim.overrides.length, sim.modifiers.length);
+              final league = ref.read(currentLeagueProvider).value;
+              if (teams != null && league != null) {
+                showShareCard(context, league.name, teams, base, sim.overrides.length, sim.modifiers.length);
+              }
             },
           ),
           TextButton(onPressed: ref.read(simProvider.notifier).reset, child: const Text('초기화')),
