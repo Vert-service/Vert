@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/text_style.dart';
+import '../../../core/components/bottom_action_view.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/auth_token.dart';
 import '../data/account.dart';
 import '../data/auth_repository.dart';
+import 'fields.dart';
+import 'profile_edit_screen.dart';
 import 'widgets.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -65,22 +68,34 @@ class _ProfileState extends ConsumerState<_Profile> {
   Widget build(BuildContext context) {
     final a = widget.account;
     final repo = ref.read(authRepositoryProvider);
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      ProfilePhoto(
-        url: a.photoUrl,
-        onPicked: (p) => _save(() => repo.uploadPhoto(p.bytes, p.name), '프로필 사진을 바꿨습니다'),
+    return SafeArea(
+      child: BottomActionView(
+        actions: [
+          FilledButton(
+            onPressed: () => _save(() => repo.update(_preferences.toJson()), '저장했습니다'),
+            child: const Text('선호 정보 저장'),
+          ),
+          TextButton(onPressed: _logout, child: const Text('로그아웃')),
+        ],
+        children: [
+          ProfilePhoto(
+            url: a.photoUrl,
+            onPicked: (p) => _save(() => repo.uploadPhoto(p.bytes, p.name), '프로필 사진을 바꿨습니다'),
+          ),
+          const SizedBox(height: 12),
+          Text(a.nickname, textAlign: TextAlign.center, style: AppTextStyle.title),
+          Text('${a.name} · ${a.email} · ${formatPhone(a.phone)}', textAlign: TextAlign.center, style: AppTextStyle.caption),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileEditScreen(account: a))),
+              icon: const Icon(Icons.edit, size: 16),
+              label: const Text('계정 정보 수정'),
+            ),
+          ),
+          const SizedBox(height: 16),
+          PreferenceFields(value: _preferences, onChanged: (v) => setState(() => _preferences = v)),
+        ],
       ),
-      const SizedBox(height: 12),
-      Text(a.nickname, textAlign: TextAlign.center, style: AppTextStyle.title),
-      Text('${a.name} · ${a.email} · ${a.phone}', textAlign: TextAlign.center, style: AppTextStyle.caption),
-      const SizedBox(height: 24),
-      PreferenceFields(value: _preferences, onChanged: (v) => setState(() => _preferences = v)),
-      const SizedBox(height: 8),
-      FilledButton(
-        onPressed: () => _save(() => repo.update(_preferences.toJson()), '저장했습니다'),
-        child: const Text('선호 정보 저장'),
-      ),
-      TextButton(onPressed: _logout, child: const Text('로그아웃')),
-    ]);
+    );
   }
 }
