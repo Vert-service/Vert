@@ -74,14 +74,16 @@ Future<T?> showPickerSheet<T>(
         Text(title, style: AppTextStyle.title),
         const SizedBox(height: 8),
         Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            for (final item in items)
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                title: Text(label(item), style: AppTextStyle.body),
-                trailing: const Icon(Icons.chevron_right, color: AppColor.textSecondary),
-                onTap: () => Navigator.pop(sheetContext, item),
-              ),
+          child: ListView(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(sheetContext).bottom),
+              children: [
+              for (final item in items)
+                ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  title: Text(label(item), style: AppTextStyle.body),
+                  trailing: const Icon(Icons.chevron_right, color: AppColor.textSecondary),
+                  onTap: () => Navigator.pop(sheetContext, item),
+                ),
           ]),
         ),
       ]),
