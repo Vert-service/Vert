@@ -1,0 +1,56 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../dashboard/data/league_repository.dart';
+
+typedef Json = Map<String, dynamic>;
+
+class CommunityRepository {
+  final Dio _dio;
+  CommunityRepository(this._dio);
+
+  Future<Json> me() async => Map<String, dynamic>.from((await _dio.get('/me/')).data);
+
+  Future<Json> updateMe({String? nickname, int? favoriteTeamId}) async => Map<String, dynamic>.from((await _dio.patch('/me/', data: {
+        'nickname': ?nickname,
+        'favorite_team_id': ?favoriteTeamId,
+      })).data);
+
+  Future<List<Json>> _list(String path) async => ((await _dio.get(path)).data as List).cast<Json>();
+
+  Future<List<Json>> predictions(int leagueId) => _list('/leagues/$leagueId/predictions/');
+  Future<void> predict(int leagueId, {required int team, required String kind, required int confidence, required int stake}) =>
+      _dio.post('/leagues/$leagueId/predictions/', data: {'team': team, 'kind': kind, 'confidence': confidence, 'stake': stake});
+  Future<Json> crowd(int leagueId) async => Map<String, dynamic>.from((await _dio.get('/leagues/$leagueId/crowd/')).data);
+  Future<List<Json>> overconfidence(int leagueId) => _list('/leagues/$leagueId/overconfidence/');
+  Future<List<Json>> leaderboard() => _list('/leaderboard/');
+
+  Future<List<Json>> rules() => _list('/alerts/rules/');
+  Future<void> addRule(int leagueId, String kind, double threshold, {int? team}) =>
+      _dio.post('/alerts/rules/', data: {'league': leagueId, 'kind': kind, 'threshold': threshold, 'team': team});
+  Future<void> deleteRule(int id) => _dio.delete('/alerts/rules/', queryParameters: {'id': id});
+  Future<List<Json>> notifications() => _list('/notifications/');
+  Future<void> markRead() => _dio.post('/notifications/');
+  Future<int> checkAlerts() async => (await _dio.post('/alerts/check/')).data['created'] as int;
+  Future<Json> proStatus() async => Map<String, dynamic>.from((await _dio.get('/pro/status/')).data);
+}
+
+final communityRepositoryProvider = Provider((ref) => CommunityRepository(ref.watch(dioProvider)));
+
+final meProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).me());
+
+Future<int> _leagueId(Ref ref) async => (await ref.watch(currentLeagueProvider.future)).id;
+
+final myPredictionsProvider = FutureProvider.autoDispose<List<Json>>(
+    (ref) async => ref.watch(communityRepositoryProvider).predictions(await _leagueId(ref)));
+final crowdProvider =
+    FutureProvider.autoDispose<Json>((ref) async => ref.watch(communityRepositoryProvider).crowd(await _leagueId(ref)));
+final overconfidenceProvider = FutureProvider.autoDispose<List<Json>>(
+    (ref) async => ref.watch(communityRepositoryProvider).overconfidence(await _leagueId(ref)));
+final leaderboardProvider =
+    FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).leaderboard());
+final rulesProvider = FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).rules());
+final notificationsProvider =
+    FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).notifications());
+final proStatusProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).proStatus());
