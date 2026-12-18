@@ -6,6 +6,7 @@ import '../../../constants/text_style.dart';
 import '../../../core/components/app_modal.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/components/league_picker.dart';
+import '../../../core/components/refresh_list.dart';
 import '../../dashboard/data/league_models.dart';
 import '../../dashboard/data/league_repository.dart';
 import '../data/community_repository.dart';
@@ -37,7 +38,12 @@ class _CrowdTab extends ConsumerWidget {
     final me = ref.watch(meProvider).value;
     final crowd = ref.watch(crowdProvider);
     final mine = ref.watch(myPredictionsProvider).value ?? const [];
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return RefreshList(onRefresh: () {
+      ref
+        ..invalidate(meProvider)
+        ..invalidate(myPredictionsProvider);
+      return ref.refresh(crowdProvider.future);
+    }, children: [
       if (me != null)
         Container(
           padding: const EdgeInsets.all(14),
@@ -45,7 +51,7 @@ class _CrowdTab extends ConsumerWidget {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${me['nickname']} · ${me['tier']}', style: AppTextStyle.title),
+                Text('${me['nickname']} · ${me['tier']}${(me['badge'] ?? '') == '' ? '' : ' · ${me['badge']}'}', style: AppTextStyle.title),
                 Text('${me['points']}P  ·  적중률 ${me['hit_rate'] == null ? '-' : '${me['hit_rate']}%'}', style: AppTextStyle.caption),
               ]),
             ),
@@ -61,7 +67,7 @@ class _CrowdTab extends ConsumerWidget {
       const SizedBox(height: 16),
       crowd.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Text('불러오지 못했습니다', style: AppTextStyle.body),
+        error: (_, _) => Text('불러오지 못했습니다', style: AppTextStyle.body),
         data: (c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if ((c['headline'] as String).isNotEmpty) Text(c['headline_ko'] ?? c['headline'], style: AppTextStyle.title),
           Text('참여 ${c['participants']}명', style: AppTextStyle.caption),
@@ -79,7 +85,7 @@ class _CrowdTab extends ConsumerWidget {
       ),
       if (mine.isNotEmpty) ...[
         const SizedBox(height: 16),
-        const Text('내 예측', style: AppTextStyle.title),
+        Text('내 예측', style: AppTextStyle.title),
         for (final p in mine)
           ListTile(
             dense: true,
@@ -139,8 +145,8 @@ class _CrowdTab extends ConsumerWidget {
     try {
       await ref.read(communityRepositoryProvider).predict(league.id,
           team: team.id, kind: 'champion', confidence: conf.round(), stake: stake.round());
-    } catch (_) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('예측에 실패했습니다 (포인트를 확인하세요)')));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
       return;
     }
     ref
@@ -172,19 +178,21 @@ class _RankingTab extends ConsumerWidget {
     final rows = ref.watch(leaderboardProvider);
     return rows.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
-      data: (list) => list.isEmpty
-          ? const Center(child: Text('시즌 정산 후 랭킹이 표시됩니다', style: AppTextStyle.body))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: list.length,
-              itemBuilder: (_, i) => ListTile(
-                leading: Text('${i + 1}', style: AppTextStyle.title),
-                title: Text('${list[i]['nickname']} · ${list[i]['tier']}', style: AppTextStyle.body),
-                subtitle: Text('적중률 ${list[i]['hit_rate']}% (${list[i]['hits']}/${list[i]['settled']})', style: AppTextStyle.caption),
-                trailing: Text('${list[i]['points']}P', style: AppTextStyle.number),
-              ),
-            ),
+      error: (_, _) => RetryView(message: '불러오지 못했습니다', onRetry: () => ref.invalidate(leaderboardProvider)),
+      data: (list) => RefreshList(onRefresh: () => ref.refresh(leaderboardProvider.future), children: [
+        Text('매일 낮 12시에 새로 집계해요', style: AppTextStyle.caption),
+        if (list.isEmpty) Text('아직 순위에 오른 사람이 없어요', style: AppTextStyle.body),
+        for (final (i, r) in list.indexed)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Text('${i + 1}', style: AppTextStyle.title),
+            title: Text('${r['nickname']}${(r['badge'] ?? '') == '' ? '' : ' · ${r['badge']}'}', style: AppTextStyle.body),
+            subtitle: Text(
+                r['settled'] == 0 ? '아직 결과가 없어요' : '${r['tier']} · 적중률 ${r['hit_rate']}% (${r['hits']}/${r['settled']})',
+                style: AppTextStyle.caption),
+            trailing: Text('${r['points']}P', style: AppTextStyle.number),
+          ),
+      ]),
     );
   }
 }
@@ -197,18 +205,17 @@ class _OverconfidenceTab extends ConsumerWidget {
     final rows = ref.watch(overconfidenceProvider);
     return rows.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text('불러오지 못했습니다', style: AppTextStyle.body)),
-      data: (list) => list.isEmpty
-          ? const Center(child: Text('아직 응원팀을 설정한 팬 예측이 없습니다', style: AppTextStyle.body))
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              const Text('팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
-              for (final r in list)
-                ListTile(
-                  title: Text(r['team_ko'] ?? r['team'], style: AppTextStyle.body),
-                  subtitle: Text('팬 ${r['fans']}명', style: AppTextStyle.caption),
-                  trailing: Text('${(r['index'] as num) > 0 ? '+' : ''}${r['index']}%p', style: AppTextStyle.number),
-                ),
-            ]),
+      error: (_, _) => RetryView(message: '불러오지 못했습니다', onRetry: () => ref.invalidate(overconfidenceProvider)),
+      data: (list) => RefreshList(onRefresh: () => ref.refresh(overconfidenceProvider.future), children: [
+        Text('팬들이 자기 팀 우승 확률을 AI보다 얼마나 높게 보는지', style: AppTextStyle.caption),
+        if (list.isEmpty) Text('아직 응원팀을 설정한 팬 예측이 없습니다', style: AppTextStyle.body),
+        for (final r in list)
+          ListTile(
+            title: Text(r['team_ko'] ?? r['team'], style: AppTextStyle.body),
+            subtitle: Text('팬 ${r['fans']}명', style: AppTextStyle.caption),
+            trailing: Text('${(r['index'] as num) > 0 ? '+' : ''}${r['index']}%p', style: AppTextStyle.number),
+          ),
+      ]),
     );
   }
 }
@@ -233,17 +240,25 @@ class _MatchTab extends ConsumerWidget {
     return matches.when(
       skipLoadingOnRefresh: true,
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(apiError(e), style: AppTextStyle.body)),
-      data: (list) => ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('경기가 끝나면 적중 여부를 알림으로 알려드려요', style: AppTextStyle.caption),
+      error: (e, _) => RetryView(message: apiError(e), onRetry: () => ref.invalidate(matchPredictionsProvider)),
+      data: (list) => RefreshList(onRefresh: () => ref.refresh(matchPredictionsProvider.future), children: [
+        Text('모레 경기까지 예측할 수 있어요 · 결과는 알림으로 알려드려요', style: AppTextStyle.caption),
         const SizedBox(height: 12),
-        for (final m in list)
+        if (list.isEmpty) Text('모레까지 예정된 경기가 없어요', style: AppTextStyle.body),
+        for (final (i, m) in list.indexed) ...[
+          if (i == 0 || _day(m['kickoff']) != _day(list[i - 1]['kickoff']))
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 10),
+              child: Text(_day(m['kickoff']), style: AppTextStyle.title),
+            ),
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
-              Text('R${m['round']}  ${m['home_ko'] ?? m['home']} vs ${m['away_ko'] ?? m['away']}', style: AppTextStyle.body),
+              Text('${_time(m['kickoff'])} · R${m['round']}', style: AppTextStyle.caption),
+              const SizedBox(height: 4),
+              Text('${m['home_ko'] ?? m['home']} vs ${m['away_ko'] ?? m['away']}', style: AppTextStyle.body),
               const SizedBox(height: 10),
               SegmentedButton<String>(
                 emptySelectionAllowed: true,
@@ -260,8 +275,21 @@ class _MatchTab extends ConsumerWidget {
               ),
             ]),
           ),
+        ],
       ]),
     );
   }
 }
 
+/// 경기 시각은 한국 시간으로 보여 준다
+DateTime _kst(String iso) => DateTime.parse(iso).toUtc().add(const Duration(hours: 9));
+
+String _day(String iso) {
+  final d = _kst(iso);
+  return '${d.month}월 ${d.day}일 (${'월화수목금토일'[d.weekday - 1]})';
+}
+
+String _time(String iso) {
+  final d = _kst(iso);
+  return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+}

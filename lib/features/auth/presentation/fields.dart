@@ -186,7 +186,7 @@ class _VerifiedFieldState extends State<VerifiedField> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Row(children: [
-            const Icon(Icons.verified, color: AppColor.primary, size: 18),
+            Icon(Icons.verified, color: AppColor.primary, size: 18),
             const SizedBox(width: 6),
             Text('${widget.label} 인증 완료', style: AppTextStyle.body),
           ]),

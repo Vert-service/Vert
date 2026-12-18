@@ -3,9 +3,10 @@ class League {
   final String name;
   final String season;
   final String code;
-  League({required this.id, required this.name, required this.season, this.code = ''});
+  final bool live; // 실제 순위를 받고 있는지
+  League({required this.id, required this.name, required this.season, this.code = '', this.live = false});
   factory League.fromJson(Map<String, dynamic> j) =>
-      League(id: j['id'], name: j['name'], season: j['season'], code: j['code'] ?? '');
+      League(id: j['id'], name: j['name'], season: j['season'], code: j['code'] ?? '', live: j['synced_at'] != null);
 }
 
 class TeamProb {

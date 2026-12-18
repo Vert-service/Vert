@@ -81,7 +81,7 @@ Future<T?> showPickerSheet<T>(
                 ListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   title: Text(label(item), style: AppTextStyle.body),
-                  trailing: const Icon(Icons.chevron_right, color: AppColor.textSecondary),
+                  trailing: Icon(Icons.chevron_right, color: AppColor.textSecondary),
                   onTap: () => Navigator.pop(sheetContext, item),
                 ),
           ]),

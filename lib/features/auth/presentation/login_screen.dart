@@ -59,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text('계정이 없다면?', style: AppTextStyle.body.copyWith(color: AppColor.textSecondary)),
                   TextButton(
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
-                    child: const Text('회원가입', style: TextStyle(color: AppColor.primary)),
+                    child: Text('회원가입', style: TextStyle(color: AppColor.primary)),
                   ),
                 ]),
                 const SizedBox(height: 8),
@@ -75,7 +75,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 16),
                 Text('Vert', textAlign: TextAlign.center, style: AppTextStyle.title.copyWith(fontSize: 32)),
                 const SizedBox(height: 4),
-                const Text('살아있는 확률을 만나보세요', textAlign: TextAlign.center, style: AppTextStyle.caption),
+                Text('살아있는 확률을 만나보세요', textAlign: TextAlign.center, style: AppTextStyle.caption),
                 const SizedBox(height: 32),
                 TextField(
                   controller: _email,

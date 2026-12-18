@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'constants/color.dart';
 import 'core/network/auth_token.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode.dart';
 import 'features/auth/presentation/login_screen.dart';
 
 class VertApp extends ConsumerWidget {
@@ -11,21 +13,24 @@ class VertApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 색을 쓰는 화면이 모두 다시 그려지도록 모드가 바뀌면 key 를 바꾼다
+    final light = ref.watch(lightModeProvider);
+    AppColor.light = light;
     // 로그인 전에는 로그인/회원가입만 접근
     if (ref.watch(authTokenProvider) == null) {
       return MaterialApp(
-        key: const ValueKey('guest'),
+        key: ValueKey('guest-$light'),
         title: 'Vert',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark,
+        theme: AppTheme.current,
         home: const LoginScreen(),
       );
     }
     return MaterialApp.router(
-      key: const ValueKey('member'),
+      key: ValueKey('member-$light'),
       title: 'Vert',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
+      theme: AppTheme.current,
       routerConfig: appRouter,
     );
   }

@@ -170,9 +170,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         children: [
           ProfilePhoto(bytes: _photo?.bytes, onPicked: (p) => setState(() => _photo = p)),
           const SizedBox(height: 8),
-          const Text('사진을 고르지 않으면 Vert 로고가 사용돼요', textAlign: TextAlign.center, style: AppTextStyle.caption),
+          Text('사진을 고르지 않으면 Vert 로고가 사용돼요', textAlign: TextAlign.center, style: AppTextStyle.caption),
           const SizedBox(height: 24),
-          const Text('좋아하는 리그·구단·선수 (선택)', style: AppTextStyle.title),
+          Text('좋아하는 리그·구단·선수 (선택)', style: AppTextStyle.title),
           const SizedBox(height: 12),
           PreferenceFields(value: _preferences, onChanged: (v) => setState(() => _preferences = v)),
         ],

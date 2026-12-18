@@ -1,8 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/color.dart';
 import '../../../core/components/league_picker.dart';
+import '../../../core/components/refresh_list.dart';
+import '../../../core/network/api_client.dart';
 import 'share_card.dart';
 import '../../../constants/text_style.dart';
 import '../../dashboard/data/league_models.dart';
@@ -21,15 +24,22 @@ class SimNotifier extends Notifier<SimState> {
     return const SimState();
   }
 
+  SimState _previous = const SimState();
+
+  /// 서버가 거절한 선택은 되돌린다 (멤버쉽 제한)
+  void undo() => state = _previous;
+
   /// 같은 결과를 다시 누르면 해제
   void setResult(int fixtureId, String result) {
     final next = {...state.overrides};
+    _previous = state;
     next[fixtureId] == result ? next.remove(fixtureId) : next[fixtureId] = result;
     state = SimState(overrides: next, modifiers: state.modifiers);
   }
 
   void toggleModifier(String key, bool on) {
     final next = {...state.modifiers};
+    _previous = state;
     on ? next.add(key) : next.remove(key);
     state = SimState(overrides: state.overrides, modifiers: next);
   }
@@ -70,6 +80,12 @@ class SimulatorScreen extends ConsumerWidget {
     final scenarios = ref.watch(scenariosProvider);
     final result = ref.watch(simResultProvider);
     final base = ref.watch(probabilitiesProvider).value;
+    ref.listen(simResultProvider, (_, next) {
+      final error = next.error;
+      if (next.isLoading || error is! DioException || error.response?.statusCode != 403) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(error))));
+      ref.read(simProvider.notifier).undo();
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -94,8 +110,16 @@ class SimulatorScreen extends ConsumerWidget {
         SizedBox(height: 210, child: _ResultTable(result: result, base: base)),
         const Divider(height: 1),
         Expanded(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            const Text('Scenario Lab', style: AppTextStyle.title),
+          child: RefreshList(
+            onRefresh: () {
+              ref
+                ..invalidate(scenariosProvider)
+                ..invalidate(probabilitiesProvider)
+                ..invalidate(simResultProvider);
+              return ref.refresh(fixturesProvider.future);
+            },
+            children: [
+            Text('Scenario Lab', style: AppTextStyle.title),
             scenarios.when(
               data: (list) => Column(children: [
                 for (final s in list)
@@ -110,12 +134,12 @@ class SimulatorScreen extends ConsumerWidget {
               error: (_, _) => const SizedBox.shrink(),
             ),
             const SizedBox(height: 12),
-            const Text('남은 경기 결과 찍기', style: AppTextStyle.title),
+            Text('남은 경기 결과 찍기', style: AppTextStyle.title),
             const SizedBox(height: 8),
             fixtures.when(
               data: (list) => Column(children: [for (final f in list) _FixtureTile(fixture: f, picked: sim.overrides[f.id])]),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => const Text('경기를 불러오지 못했습니다', style: AppTextStyle.body),
+              error: (_, _) => Text('경기를 불러오지 못했습니다', style: AppTextStyle.body),
             ),
           ]),
         ),
@@ -134,7 +158,7 @@ class _ResultTable extends StatelessWidget {
     final teams = result.value;
     if (teams == null) {
       return result.hasError
-          ? const Center(child: Text('시뮬레이션 실패', style: AppTextStyle.body))
+          ? Center(child: Text('시뮬레이션 실패', style: AppTextStyle.body))
           : const Center(child: CircularProgressIndicator());
     }
     final baseMap = {for (final t in base ?? <TeamProb>[]) t.id: t.title};
@@ -162,7 +186,7 @@ class _Delta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (delta.abs() < 0.05) return const Text('–', textAlign: TextAlign.right, style: AppTextStyle.caption);
+    if (delta.abs() < 0.05) return Text('–', textAlign: TextAlign.right, style: AppTextStyle.caption);
     final up = delta > 0;
     return Text('${up ? '▲' : '▼'}${delta.abs().toStringAsFixed(1)}',
         textAlign: TextAlign.right,
