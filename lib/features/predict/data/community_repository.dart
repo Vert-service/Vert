@@ -40,6 +40,23 @@ class CommunityRepository {
   Future<void> markRead() => _dio.post('/notifications/');
   Future<int> checkAlerts() async => (await _dio.post('/alerts/check/')).data['created'] as int;
   Future<Json> _json(String path) async => Map<String, dynamic>.from((await _dio.get(path)).data);
+  Future<Json> pathCalc(int leagueId, {required int team, required String goal, required int target, required int games}) async =>
+      Map<String, dynamic>.from((await _dio.post('/leagues/$leagueId/path/', data: {
+        'team': team,
+        'goal': goal,
+        'target': target,
+        'games': games,
+      })).data);
+  Future<Json> savedPaths() => _json('/paths/');
+  Future<void> savePath(int leagueId, Json calc) => _dio.post('/paths/', data: {
+        'league': leagueId,
+        'team': calc['team'],
+        'goal': calc['goal'],
+        'target': calc['target'],
+        'games': calc['games'],
+        'result': {'base': calc['base'], 'min_wins': calc['min_wins'], 'rows': calc['rows']},
+      });
+  Future<void> deletePath(int id) => _dio.delete('/paths/', queryParameters: {'id': id});
   Future<Json> membership() => _json('/membership/');
   Future<Json> points() => _json('/points/');
   Future<Json> checkIn() async => Map<String, dynamic>.from((await _dio.post('/points/checkin/')).data);
@@ -68,4 +85,5 @@ final rulesProvider = FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(
 final notificationsProvider =
     FutureProvider.autoDispose<List<Json>>((ref) => ref.watch(communityRepositoryProvider).notifications());
 final membershipProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).membership());
+final savedPathsProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).savedPaths());
 final pointsProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(communityRepositoryProvider).points());
