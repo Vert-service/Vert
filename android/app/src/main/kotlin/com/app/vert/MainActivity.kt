@@ -1,4 +1,4 @@
-package com.example.vert
+package com.app.vert
 
 import android.content.ActivityNotFoundException
 import android.content.Intent

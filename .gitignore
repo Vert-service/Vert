@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase 설정 파일 (프로젝트별 키)
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
