@@ -39,6 +39,7 @@ class _CrowdTab extends ConsumerWidget {
     final me = ref.watch(meProvider).value;
     final crowd = ref.watch(crowdProvider);
     final mine = ref.watch(myPredictionsProvider).value ?? const [];
+    final nickname = me?['nickname'] as String?;
     return RefreshList(onRefresh: () {
       ref
         ..invalidate(meProvider)
@@ -98,10 +99,13 @@ class _CrowdTab extends ConsumerWidget {
               IconButton(
                 icon: const Icon(Icons.ios_share, size: 20),
                 tooltip: '예측 인증 카드',
-                onPressed: () async {
-                  final league = await ref.read(currentLeagueProvider.future);
-                  if (context.mounted) showProofCard(context, league.name, me?['nickname'] ?? '', p);
-                },
+                // 닉네임을 아직 못 불러왔으면 "의 예측"으로 나가지 않도록 잠시 막는다
+                onPressed: nickname == null
+                    ? null
+                    : () async {
+                        final league = await ref.read(currentLeagueProvider.future);
+                        if (context.mounted) showProofCard(context, league.name, nickname, p);
+                      },
               ),
             ]),
           ),
