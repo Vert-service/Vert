@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'constants/color.dart';
 import 'core/network/auth_token.dart';
 import 'core/router/app_router.dart';
+import 'core/services/push_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode.dart';
 import 'features/auth/presentation/login_screen.dart';
@@ -26,6 +27,7 @@ class VertApp extends ConsumerWidget {
         home: const LoginScreen(),
       );
     }
+    ref.watch(pushProvider);
     return MaterialApp.router(
       key: ValueKey('member-$light'),
       title: 'Vert',
