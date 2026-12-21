@@ -9,6 +9,7 @@ import '../../../core/components/league_picker.dart';
 import '../../../core/components/refresh_list.dart';
 import '../../dashboard/data/league_models.dart';
 import '../../dashboard/data/league_repository.dart';
+import '../../simulator/presentation/share_card.dart';
 import '../data/community_repository.dart';
 
 class PredictScreen extends StatelessWidget {
@@ -92,7 +93,17 @@ class _CrowdTab extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             title: Text('${p['team_ko'] ?? p['team']} (${p['kind'] == 'champion' ? '우승' : '4강'}) · ${p['confidence']}%', style: AppTextStyle.body),
             subtitle: Text('베팅 ${p['stake']}P · 예측 시점 AI ${p['ai_prob']}%', style: AppTextStyle.caption),
-            trailing: Text(p['settled'] ? '${p['payout']}P' : '진행 중', style: AppTextStyle.number),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(p['settled'] ? '${p['payout']}P' : '진행 중', style: AppTextStyle.number),
+              IconButton(
+                icon: const Icon(Icons.ios_share, size: 20),
+                tooltip: '예측 인증 카드',
+                onPressed: () async {
+                  final league = await ref.read(currentLeagueProvider.future);
+                  if (context.mounted) showProofCard(context, league.name, me?['nickname'] ?? '', p);
+                },
+              ),
+            ]),
           ),
       ],
     ]);

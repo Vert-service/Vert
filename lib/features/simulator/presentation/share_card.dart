@@ -18,6 +18,25 @@ const _muted = Color(0xFFAEB6C6);
 /// 시뮬레이션 결과를 이미지 카드로 만들어 공유
 void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams, List<TeamProb>? base, int picks,
     int scenarios) {
+  _showCardDialog(
+    context,
+    _Card(leagueName: leagueName, teams: teams, base: base, picks: picks, scenarios: scenarios),
+    fileName: 'vert_simulation.png',
+    text: 'Vert 시즌 시뮬레이션',
+  );
+}
+
+/// 우승·4강 예측을 시각이 찍힌 인증 카드로 만들어 공유
+void showProofCard(BuildContext context, String leagueName, String nickname, Map<String, dynamic> prediction) {
+  _showCardDialog(
+    context,
+    _ProofCard(leagueName: leagueName, nickname: nickname, p: prediction),
+    fileName: 'vert_prediction.png',
+    text: 'Vert 예측 인증',
+  );
+}
+
+void _showCardDialog(BuildContext context, Widget card, {required String fileName, required String text}) {
   final key = GlobalKey();
   showDialog(
     context: context,
@@ -25,10 +44,7 @@ void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams
       backgroundColor: Colors.transparent,
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          RepaintBoundary(
-            key: key,
-            child: _Card(leagueName: leagueName, teams: teams, base: base, picks: picks, scenarios: scenarios),
-          ),
+          RepaintBoundary(key: key, child: card),
           const SizedBox(height: 14),
           Container(
             width: 320,
@@ -39,20 +55,20 @@ void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams
                 FilledButton.icon(
                   icon: const Icon(Icons.auto_awesome),
                   label: const Text('인스타 스토리에 공유'),
-                  onPressed: () => _share(ctx, key, _Target.story),
+                  onPressed: () => _share(ctx, key, _Target.story, fileName, text),
                 ),
                 const SizedBox(height: 8),
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.grid_on),
                   label: const Text('인스타 게시글로 공유'),
-                  onPressed: () => _share(ctx, key, _Target.post),
+                  onPressed: () => _share(ctx, key, _Target.post, fileName, text),
                 ),
                 const SizedBox(height: 8),
               ],
               OutlinedButton.icon(
                 icon: const Icon(Icons.ios_share),
                 label: const Text('이미지로 내보내기'),
-                onPressed: () => _share(ctx, key, _Target.other),
+                onPressed: () => _share(ctx, key, _Target.other, fileName, text),
               ),
             ]),
           ),
@@ -62,7 +78,7 @@ void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams
   );
 }
 
-Future<void> _share(BuildContext context, GlobalKey key, _Target target) async {
+Future<void> _share(BuildContext context, GlobalKey key, _Target target, String fileName, String text) async {
   final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
   final image = await boundary.toImage(pixelRatio: 3);
   final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
@@ -85,8 +101,8 @@ Future<void> _share(BuildContext context, GlobalKey key, _Target target) async {
   final box = context.findRenderObject() as RenderBox?; // iPad 공유 창 기준 위치
   await SharePlus.instance.share(ShareParams(
     files: [XFile.fromData(bytes, mimeType: 'image/png')],
-    fileNameOverrides: ['vert_simulation.png'],
-    text: 'Vert 시즌 시뮬레이션',
+    fileNameOverrides: [fileName],
+    text: text,
     sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
   ));
 }
@@ -130,4 +146,66 @@ class _Card extends StatelessWidget {
       ]),
     );
   }
+}
+
+String _stamp(String iso) {
+  final t = DateTime.parse(iso).toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.year}.${two(t.month)}.${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+}
+
+/// 예측 인증 카드: "그때 이미 말했다"를 시각과 함께 남긴다
+class _ProofCard extends StatelessWidget {
+  final String leagueName, nickname;
+  final Map<String, dynamic> p;
+  const _ProofCard({required this.leagueName, required this.nickname, required this.p});
+
+  @override
+  Widget build(BuildContext context) {
+    final champion = p['kind'] == 'champion';
+    final settled = p['settled'] == true;
+    final hit = p['correct'] == true;
+    final status = !settled ? '진행 중' : hit ? '적중' : '빗나감';
+    final statusColor = !settled ? _muted : hit ? _accent : AppColor.danger;
+    final edited = p['edited'] == true;
+    return Container(
+      width: 320,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(colors: [Color(0xFF0E1116), Color(0xFF123A30)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('VERT · $leagueName', style: TextStyle(fontFamily: AppFont.title, fontSize: 18, color: _accent))),
+          Text(status, style: TextStyle(fontFamily: AppFont.body, fontSize: 14, fontWeight: FontWeight.w700, color: statusColor)),
+        ]),
+        const SizedBox(height: 4),
+        Text('$nickname의 예측', style: AppTextStyle.caption.copyWith(color: _muted)),
+        const SizedBox(height: 20),
+        Text('${p['team_ko'] ?? p['team']} ${champion ? '우승' : '4강 진입'}',
+            style: AppTextStyle.title.copyWith(color: Colors.white, fontSize: 26)),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: _Figure('내 예측', '${p['confidence']}%', _accent)),
+          Expanded(child: _Figure('그때 AI', '${(p['ai_prob'] as num).toStringAsFixed(1)}%', Colors.white)),
+        ]),
+        const SizedBox(height: 20),
+        Text('${edited ? '마지막 수정' : '예측 기록'} ${_stamp(p['updated'])}${edited ? ' (수정됨)' : ''}',
+            style: AppTextStyle.caption.copyWith(color: _muted)),
+      ]),
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  final String label, value;
+  final Color color;
+  const _Figure(this.label, this.value, this.color);
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: AppTextStyle.caption.copyWith(color: _muted)),
+        Text(value, style: TextStyle(fontFamily: AppFont.body, fontSize: 28, fontWeight: FontWeight.w700, color: color)),
+      ]);
 }
