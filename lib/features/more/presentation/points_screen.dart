@@ -34,7 +34,7 @@ class PointsScreen extends ConsumerWidget {
         title: item['name'],
         confirmLabel: '교환',
         onConfirm: () => Navigator.pop(ctx, true),
-        child: Text(item['owned'] == true ? '이 칭호를 착용할까요?' : '${item['cost']}P를 사용해요', style: AppTextStyle.body),
+        child: Text('${item['cost']}P를 사용해요', style: AppTextStyle.body),
       ),
     );
     if (ok != true || !context.mounted) return;
@@ -64,7 +64,7 @@ class PointsScreen extends ConsumerWidget {
               style: AppTextStyle.title.copyWith(fontSize: 34, color: AppColor.primary),
             ),
             Text(
-              '사용 가능 ${p['available']}P · 연속 출석 ${p['streak']}일${p['badge'] == '' ? '' : ' · 칭호 ${p['badge']}'}',
+              '사용 가능 ${p['available']}P · 연속 출석 ${p['streak']}일',
               textAlign: TextAlign.center,
               style: AppTextStyle.caption,
             ),
@@ -92,7 +92,7 @@ class PointsScreen extends ConsumerWidget {
                 subtitle: Text('${item['cost']}P', style: AppTextStyle.caption),
                 trailing: TextButton(
                   onPressed: () => _redeem(context, ref, item),
-                  child: Text(item['owned'] == true ? '착용' : '교환'),
+                  child: const Text('교환'),
                 ),
               ),
             const SizedBox(height: 16),
