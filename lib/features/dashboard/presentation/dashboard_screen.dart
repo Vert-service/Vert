@@ -96,7 +96,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.only(bottom: 16),
                         itemCount: sorted.length + 1,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        // 카드는 자체 아래 여백이 있어서, 숨겨져도 첫 행 앞에 틈이 생기지 않게 한다
+                        separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 8),
                         itemBuilder: (_, i) {
                           if (i == 0) return MyTeamCard(teams: teams, onTap: (t) => _showPath(context, t));
                           final team = sorted[i - 1];

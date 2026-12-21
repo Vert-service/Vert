@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
 import '../../../core/components/app_modal.dart';
+import '../../../core/network/api_client.dart';
 import '../../predict/data/community_repository.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
@@ -15,10 +16,17 @@ class MyTeamCard extends ConsumerWidget {
   const MyTeamCard({super.key, required this.teams, required this.onTap});
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    // 선택하는 동안 카드가 사라져도 저장·갱신은 끝낼 수 있게 미리 잡아 둔다
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final picked = await showPickerSheet<TeamProb>(context, title: '응원팀 선택', items: teams, label: (t) => t.name);
     if (picked == null) return;
-    await ref.read(communityRepositoryProvider).updateMe(favoriteTeamId: picked.id);
-    ref.invalidate(meProvider);
+    try {
+      await container.read(communityRepositoryProvider).updateMe(favoriteTeamId: picked.id);
+      container.invalidate(meProvider);
+    } catch (e) {
+      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(apiError(e))));
+    }
   }
 
   @override
