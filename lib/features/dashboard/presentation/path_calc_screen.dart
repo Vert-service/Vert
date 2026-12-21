@@ -87,7 +87,8 @@ class _PathCalcScreenState extends ConsumerState<PathCalcScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final saved = ref.watch(savedPathsProvider).value;
+    final savedAsync = ref.watch(savedPathsProvider);
+    final saved = savedAsync.value; // 새로고침이 실패해도 이전에 불러온 값은 유지된다
     final remaining = saved?['runs_remaining'] as int?;
     final exhausted = saved != null && remaining == 0;
     return Scaffold(
@@ -131,6 +132,13 @@ class _PathCalcScreenState extends ConsumerState<PathCalcScreen> {
                 remaining == null ? '계산 무제한' : '오늘 $remaining회 남음 · 플러스부터 무제한',
                 textAlign: TextAlign.center,
                 style: AppTextStyle.caption,
+              ),
+            ),
+          if (savedAsync.hasError)
+            Center(
+              child: TextButton(
+                onPressed: () => ref.invalidate(savedPathsProvider),
+                child: const Text('남은 횟수와 저장한 경로를 불러오지 못했어요 · 다시 시도'),
               ),
             ),
           if (_result != null) ...[const SizedBox(height: 16), _ResultCard(result: _result!, onSave: _save)],
