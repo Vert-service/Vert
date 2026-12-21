@@ -8,6 +8,7 @@ import '../../../constants/text_style.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
 import 'my_team_card.dart';
+import 'path_calc_screen.dart';
 
 enum ProbMetric { standings, title, top, relegation }
 
@@ -229,6 +230,20 @@ class _PathToGlory extends ConsumerWidget {
                   trailing: Text('±${m.swing.toStringAsFixed(1)}%p', style: AppTextStyle.number),
                 ),
             ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              final nav = Navigator.of(context, rootNavigator: true);
+              nav
+                ..pop()
+                ..push(MaterialPageRoute(builder: (_) => PathCalcScreen(team: team)));
+            },
+            icon: const Icon(Icons.calculate_outlined),
+            label: const Text('몇 승이 필요할까? 경로 계산기'),
           ),
         ),
       ]),
