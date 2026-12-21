@@ -7,6 +7,7 @@ import '../../../core/components/refresh_list.dart';
 import '../../../constants/text_style.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
+import 'my_team_card.dart';
 
 enum ProbMetric { standings, title, top, relegation }
 
@@ -93,15 +94,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       onRefresh: _refresh,
                       child: ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        itemCount: sorted.length,
+                        padding: const EdgeInsets.only(bottom: 16),
+                        itemCount: sorted.length + 1,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (_, i) => _TeamRow(
-                          team: sorted[i],
-                          value: _value(sorted[i]),
-                          color: _color,
-                          onTap: () => _showPath(context, sorted[i]),
-                        ),
+                        itemBuilder: (_, i) {
+                          if (i == 0) return MyTeamCard(teams: teams, onTap: (t) => _showPath(context, t));
+                          final team = sorted[i - 1];
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: _TeamRow(
+                              team: team,
+                              value: _value(team),
+                              color: _color,
+                              onTap: () => _showPath(context, team),
+                            ),
+                          );
+                        },
                       ),
                     );
                   },
