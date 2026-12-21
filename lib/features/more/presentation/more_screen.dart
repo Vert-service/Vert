@@ -12,6 +12,7 @@ import '../../dashboard/data/league_repository.dart';
 import '../../predict/data/community_repository.dart';
 import 'membership_screen.dart';
 import 'points_screen.dart';
+import 'prob_alerts.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -113,6 +114,7 @@ class _RulesScreen extends ConsumerWidget {
     final prefs = ref.watch(alertPreferencesProvider);
     final rules = ref.watch(rulesProvider).value ?? const [];
     final upsets = rules.where((r) => r['kind'] == 'upset_kickoff').toList();
+    final probs = rules.where(isProbRule).toList();
 
     Future<void> save(Json body) async {
       try {
@@ -159,6 +161,25 @@ class _RulesScreen extends ConsumerWidget {
                   },
                 ),
               ),
+            for (final r in probs)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(probRuleLabel(r), style: AppTextStyle.body),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: '삭제',
+                  onPressed: () async {
+                    await ref.read(communityRepositoryProvider).deleteRule(r['id']);
+                    ref.invalidate(rulesProvider);
+                  },
+                ),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => addProbAlert(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('확률 조건 알림 추가'),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _addUpset(context, ref),
