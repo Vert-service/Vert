@@ -30,7 +30,7 @@ class RootingSection extends ConsumerWidget {
     if (matches.isEmpty) return const SizedBox.shrink();
     final top = matches.first;
     return InkWell(
-      onTap: () => _showAll(context, guide!, matches),
+      onTap: () => _showAll(context, guide, matches),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 12),
         Divider(height: 1, color: AppColor.border),
