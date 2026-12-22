@@ -42,6 +42,12 @@ class LeagueRepository {
     return (r.data['teams'] as List).map((e) => TeamProb.fromJson(e)).toList();
   }
 
+  Future<Map<String, dynamic>> timeline(int leagueId, int teamId) async =>
+      Map<String, dynamic>.from((await _dio.get('/leagues/$leagueId/timeline/', queryParameters: {'team': teamId})).data);
+
+  Future<Map<String, dynamic>> timelineCommentary(int leagueId, int teamId, int round) async => Map<String, dynamic>.from(
+      (await _dio.get('/leagues/$leagueId/timeline/$round/commentary/', queryParameters: {'team': teamId})).data);
+
   Future<List<KeyMatch>> keyMatches(int leagueId, int teamId) async {
     final r = await _dio.get('/leagues/$leagueId/key-matches/', queryParameters: {'team': teamId});
     return (r.data['matches'] as List).map((e) => KeyMatch.fromJson(e)).toList();
@@ -115,4 +121,9 @@ final probabilitiesProvider = FutureProvider<List<TeamProb>>((ref) async {
 final keyMatchesProvider = FutureProvider.family<List<KeyMatch>, int>((ref, teamId) async {
   final league = await ref.watch(currentLeagueProvider.future);
   return ref.watch(leagueRepositoryProvider).keyMatches(league.id, teamId);
+});
+
+final timelineProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, int>((ref, teamId) async {
+  final league = await ref.watch(currentLeagueProvider.future);
+  return ref.watch(leagueRepositoryProvider).timeline(league.id, teamId);
 });
