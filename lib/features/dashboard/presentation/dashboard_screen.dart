@@ -9,7 +9,6 @@ import '../data/league_models.dart';
 import '../data/league_repository.dart';
 import 'my_team_card.dart';
 import 'path_calc_screen.dart';
-import 'timeline_screen.dart';
 
 enum ProbMetric { standings, title, top, relegation }
 
@@ -245,20 +244,6 @@ class _PathToGlory extends ConsumerWidget {
             },
             icon: const Icon(Icons.calculate_outlined),
             label: const Text('몇 승이 필요할까? 경로 계산기'),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () {
-              final nav = Navigator.of(context, rootNavigator: true);
-              nav
-                ..pop()
-                ..push(MaterialPageRoute(builder: (_) => TimelineScreen(team: team)));
-            },
-            icon: const Icon(Icons.timeline),
-            label: const Text('확률 타임라인'),
           ),
         ),
       ]),
