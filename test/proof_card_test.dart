@@ -1,13 +1,27 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vert/features/predict/data/community_repository.dart';
 import 'package:vert/features/simulator/presentation/share_card.dart';
 
-Future<void> _open(WidgetTester tester, Map<String, dynamic> p) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Builder(
-      builder: (context) => TextButton(
-        onPressed: () => showProofCard(context, 'EPL', '지윤', p),
-        child: const Text('열기'),
+class _FakeRepo extends CommunityRepository {
+  final Json? creator;
+  _FakeRepo(this.creator) : super(Dio());
+
+  @override
+  Future<Json> membership() async => {'creator': creator};
+}
+
+Future<void> _open(WidgetTester tester, Map<String, dynamic> p, {Json? creator}) async {
+  await tester.pumpWidget(ProviderScope(
+    overrides: [communityRepositoryProvider.overrideWithValue(_FakeRepo(creator))],
+    child: MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showProofCard(context, 'EPL', '지윤', p),
+          child: const Text('열기'),
+        ),
       ),
     ),
   ));
@@ -46,5 +60,20 @@ void main() {
     expect(find.text('적중'), findsOneWidget);
     expect(find.textContaining('마지막 수정 20'), findsOneWidget);
     expect(find.textContaining('(수정됨)'), findsOneWidget);
+  });
+
+  testWidgets('일반 이용자 카드에는 Vert 문구가 붙는다', (tester) async {
+    await _open(tester, base);
+    expect(find.text('Vert 앱에서 만들었어요'), findsOneWidget);
+  });
+
+  testWidgets('크리에이터 카드는 Vert 문구 대신 채널명을 쓴다', (tester) async {
+    await _open(tester, base, creator: {'active': true, 'channel_name': '지윤TV'});
+    expect(find.text('지윤TV'), findsOneWidget);
+    expect(find.text('Vert 앱에서 만들었어요'), findsNothing);
+  });
+
+  test('채널명이 없는 크리에이터는 하단 문구가 없다', () {
+    expect(shareFooter({'creator': {'active': true, 'channel_name': ''}}), isNull);
   });
 }
