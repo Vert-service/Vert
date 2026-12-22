@@ -25,9 +25,21 @@ Future<void> addProbAlert(BuildContext context, WidgetRef ref) async {
   // 선택하는 동안 화면이 닫혀도 저장·갱신은 끝낼 수 있게 미리 잡아 둔다
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
-  final teams = await container.read(probabilitiesProvider.future);
-  final league = await container.read(currentLeagueProvider.future);
-  final favoriteId = (await container.read(meProvider.future))['favorite_team_id'];
+  final List<TeamProb> teams;
+  final League league;
+  try {
+    teams = await container.read(probabilitiesProvider.future);
+    league = await container.read(currentLeagueProvider.future);
+  } catch (e) {
+    if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(apiError(e))));
+    return;
+  }
+  Object? favoriteId;
+  try {
+    favoriteId = (await container.read(meProvider.future))['favorite_team_id'];
+  } catch (_) {
+    // 응원팀을 몰라도 알림은 만들 수 있다 (첫 팀이 선택된다)
+  }
   if (!context.mounted || teams.isEmpty) return;
 
   var team = teams.where((t) => t.id == favoriteId).firstOrNull ?? teams.first;
