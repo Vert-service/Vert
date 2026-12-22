@@ -12,6 +12,7 @@ import '../../dashboard/data/league_repository.dart';
 import '../../predict/data/community_repository.dart';
 import 'membership_screen.dart';
 import 'points_screen.dart';
+import 'prob_alerts.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -113,6 +114,7 @@ class _RulesScreen extends ConsumerWidget {
     final prefs = ref.watch(alertPreferencesProvider);
     final rules = ref.watch(rulesProvider).value ?? const [];
     final upsets = rules.where((r) => r['kind'] == 'upset_kickoff').toList();
+    final probs = rules.where(isProbRule).toList();
 
     Future<void> save(Json body) async {
       try {
@@ -153,12 +155,25 @@ class _RulesScreen extends ConsumerWidget {
                 title: Text('이변 확률 ${r['threshold']}% 이상 경기 킥오프', style: AppTextStyle.body),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () async {
-                    await ref.read(communityRepositoryProvider).deleteRule(r['id']);
-                    ref.invalidate(rulesProvider);
-                  },
+                  onPressed: () => _deleteRule(context, r['id']),
                 ),
               ),
+            for (final r in probs)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(probRuleLabel(r), style: AppTextStyle.body),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: '삭제',
+                  onPressed: () => _deleteRule(context, r['id']),
+                ),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => addProbAlert(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('확률 조건 알림 추가'),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _addUpset(context, ref),
@@ -169,6 +184,17 @@ class _RulesScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// 삭제에 실패하면 목록은 그대로 두고 이유를 알린다
+  Future<void> _deleteRule(BuildContext context, int id) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await container.read(communityRepositoryProvider).deleteRule(id);
+      container.invalidate(rulesProvider);
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
+    }
   }
 
   Widget _toggle(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
