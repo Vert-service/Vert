@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../constants/color.dart';
@@ -9,18 +10,29 @@ import '../../../constants/text_style.dart';
 import '../../../core/services/instagram_share.dart';
 import '../../auth/presentation/widgets.dart';
 import '../../dashboard/data/league_models.dart';
+import '../../predict/data/community_repository.dart';
 
 enum _Target { story, post, other }
 
 const _accent = Color(0xFF2EE6A6);
 const _muted = Color(0xFFAEB6C6);
+const _appLine = 'Vert 앱에서 만들었어요';
+
+/// 카드 하단 문구. 크리에이터는 Vert 문구 대신 자기 채널명을 쓴다 (비워 두면 문구 없음).
+String? shareFooter(Map<String, dynamic>? membership) {
+  final creator = membership?['creator'];
+  if (creator == null || creator['active'] != true) return _appLine;
+  final name = creator['channel_name'] as String? ?? '';
+  return name.isEmpty ? null : name;
+}
 
 /// 시뮬레이션 결과를 이미지 카드로 만들어 공유
 void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams, List<TeamProb>? base, int picks,
     int scenarios) {
   _showCardDialog(
     context,
-    _Card(leagueName: leagueName, teams: teams, base: base, picks: picks, scenarios: scenarios),
+    (footer) => _Card(
+        leagueName: leagueName, teams: teams, base: base, picks: picks, scenarios: scenarios, footer: footer),
     fileName: 'vert_simulation.png',
     text: 'Vert 시즌 시뮬레이션',
   );
@@ -30,49 +42,56 @@ void showShareCard(BuildContext context, String leagueName, List<TeamProb> teams
 void showProofCard(BuildContext context, String leagueName, String nickname, Map<String, dynamic> prediction) {
   _showCardDialog(
     context,
-    _ProofCard(leagueName: leagueName, nickname: nickname, p: prediction),
+    (footer) => _ProofCard(leagueName: leagueName, nickname: nickname, p: prediction, footer: footer),
     fileName: 'vert_prediction.png',
     text: 'Vert 예측 인증',
   );
 }
 
-void _showCardDialog(BuildContext context, Widget card, {required String fileName, required String text}) {
+void _showCardDialog(BuildContext context, Widget Function(String? footer) card,
+    {required String fileName, required String text}) {
   final key = GlobalKey();
   showDialog(
     context: context,
     builder: (ctx) => Dialog(
       backgroundColor: Colors.transparent,
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          RepaintBoundary(key: key, child: card),
-          const SizedBox(height: 14),
-          Container(
-            width: 320,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(24)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (InstagramShare.isSupported) ...[
-                FilledButton.icon(
-                  icon: const Icon(Icons.auto_awesome),
-                  label: const Text('인스타 스토리에 공유'),
-                  onPressed: () => _share(ctx, key, _Target.story, fileName, text),
+        child: Consumer(builder: (ctx, ref, _) {
+          final membership = ref.watch(membershipProvider);
+          // 이용권 확인 전에 내보내면 크리에이터 카드에 Vert 문구가 남을 수 있어 잠시 막는다 (실패하면 기본 문구)
+          final ready = !membership.isLoading;
+          VoidCallback? share(_Target target) => ready ? () => _share(ctx, key, target, fileName, text) : null;
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            RepaintBoundary(key: key, child: card(shareFooter(membership.asData?.value))),
+            const SizedBox(height: 14),
+            Container(
+              width: 320,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColor.surface, borderRadius: BorderRadius.circular(24)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (InstagramShare.isSupported) ...[
+                  FilledButton.icon(
+                    icon: const Icon(Icons.auto_awesome),
+                    label: const Text('인스타 스토리에 공유'),
+                    onPressed: share(_Target.story),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    icon: const Icon(Icons.grid_on),
+                    label: const Text('인스타 게시글로 공유'),
+                    onPressed: share(_Target.post),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.ios_share),
+                  label: const Text('이미지로 내보내기'),
+                  onPressed: share(_Target.other),
                 ),
-                const SizedBox(height: 8),
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.grid_on),
-                  label: const Text('인스타 게시글로 공유'),
-                  onPressed: () => _share(ctx, key, _Target.post, fileName, text),
-                ),
-                const SizedBox(height: 8),
-              ],
-              OutlinedButton.icon(
-                icon: const Icon(Icons.ios_share),
-                label: const Text('이미지로 내보내기'),
-                onPressed: () => _share(ctx, key, _Target.other, fileName, text),
-              ),
-            ]),
-          ),
-        ]),
+              ]),
+            ),
+          ]);
+        }),
       ),
     ),
   );
@@ -112,7 +131,14 @@ class _Card extends StatelessWidget {
   final List<TeamProb> teams;
   final List<TeamProb>? base;
   final int picks, scenarios;
-  const _Card({required this.leagueName, required this.teams, required this.base, required this.picks, required this.scenarios});
+  final String? footer;
+  const _Card(
+      {required this.leagueName,
+      required this.teams,
+      required this.base,
+      required this.picks,
+      required this.scenarios,
+      required this.footer});
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +169,7 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         Text('우승 확률 · 몬테카를로 10,000회', style: AppTextStyle.caption.copyWith(color: _muted)),
+        if (footer != null) _Footer(footer!),
       ]),
     );
   }
@@ -158,7 +185,8 @@ String _stamp(String iso) {
 class _ProofCard extends StatelessWidget {
   final String leagueName, nickname;
   final Map<String, dynamic> p;
-  const _ProofCard({required this.leagueName, required this.nickname, required this.p});
+  final String? footer;
+  const _ProofCard({required this.leagueName, required this.nickname, required this.p, required this.footer});
 
   @override
   Widget build(BuildContext context) {
@@ -193,9 +221,24 @@ class _ProofCard extends StatelessWidget {
         const SizedBox(height: 20),
         Text('${edited ? '마지막 수정' : '예측 기록'} ${_stamp(p['updated'])}${edited ? ' (수정됨)' : ''}',
             style: AppTextStyle.caption.copyWith(color: _muted)),
+        if (footer != null) _Footer(footer!),
       ]),
     );
   }
+}
+
+class _Footer extends StatelessWidget {
+  final String text;
+  const _Footer(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Text(text, style: AppTextStyle.caption.copyWith(color: _accent)),
+        ),
+      );
 }
 
 class _Figure extends StatelessWidget {

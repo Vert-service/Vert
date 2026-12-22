@@ -58,6 +58,7 @@ class CommunityRepository {
       });
   Future<void> deletePath(int id) => _dio.delete('/paths/', queryParameters: {'id': id});
   Future<Json> membership() => _json('/membership/');
+  Future<void> updateChannelName(String name) => _dio.patch('/creator/', data: {'channel_name': name});
   Future<Json> points() => _json('/points/');
   Future<Json> checkIn() async => Map<String, dynamic>.from((await _dio.post('/points/checkin/')).data);
   Future<void> redeem(String item) => _dio.post('/points/redeem/', data: {'item': item});
