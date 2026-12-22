@@ -211,7 +211,8 @@ class _PathToGlory extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final matches = ref.watch(keyMatchesProvider(team.id));
-    return Padding(
+    // 시트 높이는 화면의 9/16 까지라, 작은 화면에서는 내용을 스크롤해야 버튼에 닿는다
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${team.name} · Path to Glory', style: AppTextStyle.title),

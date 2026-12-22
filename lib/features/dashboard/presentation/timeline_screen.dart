@@ -23,6 +23,34 @@ class TimelineScreen extends ConsumerStatefulWidget {
 
 class _TimelineScreenState extends ConsumerState<TimelineScreen> {
   String _metric = 'title';
+  // 카드는 화면 밖으로 나가면 버려지므로, 불러온 AI 해설과 요청 상태는 화면이 들고 있는다.
+  // 해설은 바탕이 된 초안과 함께 저장해, 새로고침으로 기록이 바뀌면 쓰지 않는다.
+  final _ai = <int, ({String draft, String text})>{};
+  final _busy = <int>{};
+
+  Future<void> _polish(_Json point) async {
+    final int round = point['round'];
+    setState(() => _busy.add(round));
+    try {
+      final league = await ref.read(currentLeagueProvider.future);
+      final r = await ref.read(leagueRepositoryProvider).timelineCommentary(league.id, widget.team.id, round);
+      if (!mounted) return;
+      if (r['ai'] == true) {
+        setState(() => _ai[round] = (draft: point['commentary'], text: r['commentary']));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('지금은 AI 해설을 만들 수 없어요')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
+    } finally {
+      if (mounted) setState(() => _busy.remove(round));
+    }
+  }
+
+  String? _aiText(_Json point) {
+    final cached = _ai[point['round']];
+    return cached != null && cached.draft == point['commentary'] ? cached.text : point['ai_commentary'] as String?;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +99,13 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                   ),
                 const SizedBox(height: 16),
                 for (final p in points.reversed)
-                  _RoundCard(key: ValueKey(p['round']), teamId: widget.team.id, point: p, metric: _metric),
+                  _RoundCard(
+                    key: ValueKey(p['round']),
+                    point: p,
+                    metric: _metric,
+                    ai: _aiText(p),
+                    onPolish: _busy.contains(p['round']) ? null : () => _polish(p),
+                  ),
               ],
               if (locked > 0)
                 Padding(
@@ -86,42 +120,16 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
   }
 }
 
-class _RoundCard extends ConsumerStatefulWidget {
-  final int teamId;
+class _RoundCard extends StatelessWidget {
   final _Json point;
   final String metric;
-  const _RoundCard({super.key, required this.teamId, required this.point, required this.metric});
-
-  @override
-  ConsumerState<_RoundCard> createState() => _RoundCardState();
-}
-
-class _RoundCardState extends ConsumerState<_RoundCard> {
-  String? _ai;
-  bool _busy = false;
-
-  Future<void> _polish() async {
-    setState(() => _busy = true);
-    try {
-      final league = await ref.read(currentLeagueProvider.future);
-      final r = await ref.read(leagueRepositoryProvider).timelineCommentary(league.id, widget.teamId, widget.point['round']);
-      if (!mounted) return;
-      if (r['ai'] == true) {
-        setState(() => _ai = r['commentary']);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('지금은 AI 해설을 만들 수 없어요')));
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  final String? ai;
+  final VoidCallback? onPolish;
+  const _RoundCard({super.key, required this.point, required this.metric, required this.ai, required this.onPolish});
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.point;
-    final ai = _ai ?? p['ai_commentary'] as String?;
+    final p = point;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -130,14 +138,14 @@ class _RoundCardState extends ConsumerState<_RoundCard> {
         Row(children: [
           Text('R${p['round']}${p['estimated'] == true ? ' · 추정' : ''}', style: AppTextStyle.caption),
           const Spacer(),
-          Text('${(p[widget.metric] as num).toStringAsFixed(1)}%', style: AppTextStyle.number),
+          Text('${(p[metric] as num).toStringAsFixed(1)}%', style: AppTextStyle.number),
         ]),
         const SizedBox(height: 6),
         Text(ai ?? p['commentary'], style: AppTextStyle.body),
         if (ai == null)
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(onPressed: _busy ? null : _polish, child: const Text('AI 해설')),
+            child: TextButton(onPressed: onPolish, child: const Text('AI 해설')),
           ),
       ]),
     );
