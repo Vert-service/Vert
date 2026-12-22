@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../../predict/data/community_repository.dart';
 import '../data/league_models.dart';
 import '../data/league_repository.dart';
+import 'rooting_section.dart';
 
 /// 확률 탭 상단의 "내 팀 운명 카드". 응원팀의 확률과 가장 큰 승부처를 한눈에 보여 준다.
 class MyTeamCard extends ConsumerWidget {
@@ -82,6 +83,7 @@ class MyTeamCard extends ConsumerWidget {
             Expanded(child: _Outcome('지면', match.titleIfLose, match.titleIfLose - team.title, AppColor.danger)),
           ]),
         ],
+        RootingSection(teamId: team.id),
       ]),
     );
   }

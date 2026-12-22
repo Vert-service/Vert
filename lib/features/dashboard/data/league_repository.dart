@@ -27,6 +27,9 @@ class LeagueRepository {
     return (r.data as List).map((e) => Fixture.fromJson(e)).toList();
   }
 
+  Future<Map<String, dynamic>> rooting(int leagueId, int teamId) async => Map<String, dynamic>.from(
+      (await _dio.get('/leagues/$leagueId/rooting/', queryParameters: {'team': teamId})).data);
+
   Future<List<Scenario>> scenarios(int leagueId) async {
     final r = await _dio.get('/leagues/$leagueId/scenarios/');
     return (r.data as List).map((e) => Scenario.fromJson(e)).toList();
@@ -110,6 +113,11 @@ final standingsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async
 final probabilitiesProvider = FutureProvider<List<TeamProb>>((ref) async {
   final league = await ref.watch(currentLeagueProvider.future);
   return ref.watch(leagueRepositoryProvider).probabilities(league.id);
+});
+
+final rootingProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, int>((ref, teamId) async {
+  final league = await ref.watch(currentLeagueProvider.future);
+  return ref.watch(leagueRepositoryProvider).rooting(league.id, teamId);
 });
 
 final keyMatchesProvider = FutureProvider.family<List<KeyMatch>, int>((ref, teamId) async {
