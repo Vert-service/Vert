@@ -9,6 +9,7 @@ import '../data/league_models.dart';
 import '../data/league_repository.dart';
 import 'my_team_card.dart';
 import 'path_calc_screen.dart';
+import 'timeline_screen.dart';
 
 enum ProbMetric { standings, title, top, relegation }
 
@@ -210,7 +211,8 @@ class _PathToGlory extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final matches = ref.watch(keyMatchesProvider(team.id));
-    return Padding(
+    // 시트 높이는 화면의 9/16 까지라, 작은 화면에서는 내용을 스크롤해야 버튼에 닿는다
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${team.name} · Path to Glory', style: AppTextStyle.title),
@@ -244,6 +246,20 @@ class _PathToGlory extends ConsumerWidget {
             },
             icon: const Icon(Icons.calculate_outlined),
             label: const Text('몇 승이 필요할까? 경로 계산기'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              final nav = Navigator.of(context, rootNavigator: true);
+              nav
+                ..pop()
+                ..push(MaterialPageRoute(builder: (_) => TimelineScreen(team: team)));
+            },
+            icon: const Icon(Icons.timeline),
+            label: const Text('확률 타임라인'),
           ),
         ),
       ]),
