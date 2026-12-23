@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../constants/color.dart';
 import '../../../constants/text_style.dart';
@@ -9,14 +10,83 @@ import '../../../core/config/app_config.dart';
 import '../../auth/presentation/widgets.dart';
 import '../../dashboard/data/league_repository.dart';
 import '../../predict/data/community_repository.dart';
+import '../data/purchase_service.dart';
 import 'points_screen.dart';
 
-class MembershipScreen extends ConsumerWidget {
+const _ranks = {'free': 0, 'plus': 1, 'pro': 2};
+
+class MembershipScreen extends ConsumerStatefulWidget {
   const MembershipScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MembershipScreen> createState() => _MembershipScreenState();
+}
+
+class _MembershipScreenState extends ConsumerState<MembershipScreen> {
+  bool _busy = false;
+
+  /// 구독 상태를 서버에 반영한다. 실패해도 웹훅이 곧 반영하므로 결과만 알려 준다.
+  Future<bool> _sync(CommunityRepository repository) async {
+    try {
+      await repository.syncMembership();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _run(Future<bool> Function() action, {required String done, required String failed}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    // 결제 중에 화면이 닫히면 ref 를 쓸 수 없으므로 미리 잡아 둔다
+    final repository = ref.read(communityRepositoryProvider);
+    try {
+      if (!await action()) return; // 취소
+      final synced = await _sync(repository);
+      if (!mounted) return;
+      ref.invalidate(membershipProvider);
+      showMessage(context, synced ? done : '스토어에서는 처리됐어요. 반영이 늦으면 아래로 당겨 새로고침해 주세요');
+    } catch (_) {
+      if (mounted) showMessage(context, failed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 구독 버튼. 결제를 열 수 없으면 '결제 출시 예정'.
+  Widget _subscribeButton(Json info, String id) {
+    const soon = FilledButton(onPressed: null, child: Text('결제 출시 예정'));
+    final service = ref.watch(purchaseServiceProvider);
+    final userId = info['store_user_id'] as String?;
+    if (!service.available || userId == null) return soon;
+    return ref.watch(storePricesProvider(userId)).when(
+          loading: () => const FilledButton(onPressed: null, child: Text('가격 확인 중')),
+          error: (_, _) => OutlinedButton(
+            onPressed: () => ref.invalidate(storePricesProvider(userId)),
+            child: const Text('가격을 불러오지 못했어요 · 다시 시도'),
+          ),
+          data: (prices) {
+            final price = prices[id];
+            if (price == null) return soon;
+            final current = info['store_plan'] as String? ?? 'free';
+            return FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(
+                        () => service.buy(userId, id, replacing: id != 'creator' && current != 'free' ? current : null),
+                        done: '구독을 시작했어요',
+                        failed: '결제하지 못했어요',
+                      ),
+              child: Text('월 $price 구독'),
+            );
+          },
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final info = ref.watch(membershipProvider);
+    final service = ref.watch(purchaseServiceProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('멤버쉽')),
       body: info.when(
@@ -27,23 +97,98 @@ class MembershipScreen extends ConsumerWidget {
             child: const Text('불러오지 못했습니다 · 다시 시도'),
           ),
         ),
-        data: (m) => RefreshList(
-          onRefresh: () => ref.refresh(membershipProvider.future),
-          children: [
-            for (final t in (m['tiers'] as List).cast<Json>()) _TierCard(tier: t, info: m),
-            // 아직 크리에이터를 모르는 서버에서는 카드를 숨긴다
-            if (m['creator'] != null) _CreatorCard(creator: Map<String, dynamic>.from(m['creator'])),
-            const SizedBox(height: 4),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const PointsScreen()));
-                ref.invalidate(membershipProvider);
-              },
-              icon: const Icon(Icons.redeem),
-              label: const Text('포인트로 이용권 받기'),
-            ),
-          ],
-        ),
+        data: (m) {
+          final userId = m['store_user_id'] as String?;
+          final store = service.available && userId != null;
+          final storeRank = _ranks[m['store_plan']] ?? 0;
+          final creator = m['creator'] == null ? null : Map<String, dynamic>.from(m['creator']);
+          // 기간 제한 없이 지급받은 크리에이터는 다시 팔지 않는다
+          final sellCreator = creator != null &&
+              creator['subscribed'] != true &&
+              !(creator['active'] == true && creator['expires'] == null);
+          return RefreshList(
+            onRefresh: () async {
+              if (store) await _sync(ref.read(communityRepositoryProvider));
+              return ref.refresh(membershipProvider.future);
+            },
+            children: [
+              for (final t in (m['tiers'] as List).cast<Json>())
+                _TierCard(
+                  tier: t,
+                  info: m,
+                  // 이미 구독했거나 지금 단계보다 낮은 상품은 팔지 않는다
+                  action: (_ranks[t['key']] ?? 0) > storeRank && (_ranks[t['key']] ?? 0) >= (_ranks[m['plan']] ?? 0)
+                      ? _subscribeButton(m, t['key'])
+                      : null,
+                ),
+              // 아직 크리에이터를 모르는 서버에서는 카드를 숨긴다
+              if (creator != null)
+                _CreatorCard(creator: creator, action: sellCreator ? _subscribeButton(m, 'creator') : null),
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const PointsScreen()));
+                  ref.invalidate(membershipProvider);
+                },
+                icon: const Icon(Icons.redeem),
+                label: const Text('포인트로 이용권 받기'),
+              ),
+              if (store)
+                _StoreFooter(
+                  onRestore: _busy
+                      ? null
+                      : () => _run(
+                            () async {
+                              await service.restore(userId);
+                              return true;
+                            },
+                            done: '구매 내역을 확인했어요',
+                            failed: '복원하지 못했어요',
+                          ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 구독 안내: 복원·해지·약관 (스토어 심사 필수 항목)
+class _StoreFooter extends StatelessWidget {
+  final VoidCallback? onRestore;
+  const _StoreFooter({required this.onRestore});
+
+  Future<void> _open(BuildContext context, String url) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened && context.mounted) showMessage(context, '링크를 열지 못했어요');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        children: [
+          Text(
+            '구독은 매월 자동으로 갱신되며, 갱신일 24시간 전까지 스토어에서 해지할 수 있어요.',
+            textAlign: TextAlign.center,
+            style: AppTextStyle.caption,
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton(onPressed: onRestore, child: const Text('구매 복원')),
+              TextButton(onPressed: () => _open(context, AppConfig.manageSubscriptionUrl), child: const Text('구독 관리')),
+              TextButton(onPressed: () => _open(context, AppConfig.termsUrl), child: const Text('이용약관')),
+              if (AppConfig.privacyUrl.isNotEmpty)
+                TextButton(onPressed: () => _open(context, AppConfig.privacyUrl), child: const Text('개인정보처리방침')),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -51,7 +196,8 @@ class MembershipScreen extends ConsumerWidget {
 
 class _TierCard extends StatelessWidget {
   final Json tier, info;
-  const _TierCard({required this.tier, required this.info});
+  final Widget? action; // 구독 버튼
+  const _TierCard({required this.tier, required this.info, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +246,7 @@ class _TierCard extends StatelessWidget {
               child: const Text('복사'),
             ),
           ],
-          if (!current && tier['key'] != 'free') const FilledButton(onPressed: null, child: Text('결제 출시 예정')),
+          ?action,
         ],
       ),
     );
@@ -114,7 +260,8 @@ String widgetSnippet(int leagueId, String widgetKey) =>
 /// 멤버쉽 단계와 별개인 크리에이터 애드온
 class _CreatorCard extends ConsumerWidget {
   final Json creator;
-  const _CreatorCard({required this.creator});
+  final Widget? action; // 구독 버튼
+  const _CreatorCard({required this.creator, this.action});
 
   Future<void> _copy(BuildContext context, String text) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -189,7 +336,7 @@ class _CreatorCard extends ConsumerWidget {
                 ],
               ),
             ),
-          if (!active) const FilledButton(onPressed: null, child: Text('결제 출시 예정')),
+          ?action,
           if (active) ...[
             const SizedBox(height: 4),
             OutlinedButton.icon(
