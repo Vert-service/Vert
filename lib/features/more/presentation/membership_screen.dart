@@ -26,9 +26,9 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
   bool _busy = false;
 
   /// 구독 상태를 서버에 반영한다. 실패해도 웹훅이 곧 반영하므로 결과만 알려 준다.
-  Future<bool> _sync() async {
+  Future<bool> _sync(CommunityRepository repository) async {
     try {
-      await ref.read(communityRepositoryProvider).syncMembership();
+      await repository.syncMembership();
       return true;
     } catch (_) {
       return false;
@@ -38,9 +38,11 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
   Future<void> _run(Future<bool> Function() action, {required String done, required String failed}) async {
     if (_busy) return;
     setState(() => _busy = true);
+    // 결제 중에 화면이 닫히면 ref 를 쓸 수 없으므로 미리 잡아 둔다
+    final repository = ref.read(communityRepositoryProvider);
     try {
       if (!await action()) return; // 취소
-      final synced = await _sync();
+      final synced = await _sync(repository);
       if (!mounted) return;
       ref.invalidate(membershipProvider);
       showMessage(context, synced ? done : '스토어에서는 처리됐어요. 반영이 늦으면 아래로 당겨 새로고침해 주세요');
@@ -106,7 +108,7 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
               !(creator['active'] == true && creator['expires'] == null);
           return RefreshList(
             onRefresh: () async {
-              if (store) await _sync();
+              if (store) await _sync(ref.read(communityRepositoryProvider));
               return ref.refresh(membershipProvider.future);
             },
             children: [

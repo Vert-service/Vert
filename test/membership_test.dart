@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +8,18 @@ import 'package:vert/features/more/data/purchase_service.dart';
 import 'package:vert/features/more/presentation/membership_screen.dart';
 import 'package:vert/features/predict/data/community_repository.dart';
 
+class _Repository extends CommunityRepository {
+  _Repository() : super(Dio());
+  int synced = 0;
+
+  @override
+  Future<void> syncMembership() async => synced++;
+}
+
 class _Store extends PurchaseService {
   final bought = <String>[];
+  final Future<bool>? result;
+  _Store([this.result]);
 
   @override
   bool get available => true;
@@ -17,7 +30,7 @@ class _Store extends PurchaseService {
   @override
   Future<bool> buy(String userId, String id, {String? replacing}) async {
     bought.add('$id/$replacing');
-    return false; // 취소하면 서버 반영을 부르지 않는다
+    return result ?? Future.value(false); // 기본은 취소: 서버 반영을 부르지 않는다
   }
 }
 
@@ -31,11 +44,13 @@ Map<String, dynamic> _info({String plan = 'free', String storePlan = 'free'}) =>
       ],
     };
 
-Future<void> _pump(WidgetTester tester, Map<String, dynamic> info, PurchaseService store) async {
+Future<void> _pump(WidgetTester tester, Map<String, dynamic> info, PurchaseService store,
+    [CommunityRepository? repository]) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [
       membershipProvider.overrideWith((ref) async => info),
       purchaseServiceProvider.overrideWithValue(store),
+      communityRepositoryProvider.overrideWithValue(repository ?? _Repository()),
     ],
     child: const MaterialApp(home: MembershipScreen()),
   ));
@@ -51,6 +66,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.bought, ['pro/plus']);
     expect(find.text('구매 복원'), findsOneWidget);
+  });
+
+  testWidgets('결제 중에 화면이 닫혀도 구독 상태를 서버에 반영한다', (tester) async {
+    final payment = Completer<bool>();
+    final repository = _Repository();
+    await _pump(tester, _info(), _Store(payment.future), repository);
+    await tester.tap(find.text('월 ₩3,900 구독'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox()); // 화면 닫기
+    payment.complete(true);
+    await tester.pumpAndSettle();
+    expect(repository.synced, 1);
   });
 
   testWidgets('지급받은 이용권만 있으면 같은 단계도 구독할 수 있다', (tester) async {
